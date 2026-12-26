@@ -1,0 +1,6 @@
+* text=auto
+*.bat -text
+*.bin binary
+*.webp binary
+*.wav binary
+*.jpg binary

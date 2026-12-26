@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>On bouge !</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="stage3d"></canvas>
+  <canvas id="screen"></canvas>
+  <video id="cam" playsinline muted></video>
+
+  <div id="start">
+    <h1>On bouge&nbsp;!</h1>
+    <p class="sub">Des jeux où ton corps est la manette</p>
+    <button id="go" autofocus>Jouer</button>
+    <p class="place">Place-toi à 2 ou 3 mètres, en entier devant la caméra.</p>
+    <p class="status" role="status">Préparation…</p>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settingsT">
+    <h2 id="settingsT">Réglages</h2>
+    <video id="camPreview" playsinline muted></video>
+    <label class="field">Caméra
+      <select id="camSel"><option>Recherche des caméras…</option></select>
+    </label>
+    <p class="status"></p>
+    <label class="field">Volume <output id="volN" for="vol"></output>
+      <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8">
+    </label>
+    <label class="check"><input type="checkbox" id="voiceOn" checked> Voix des personnages (Petits)</label>
+    <button type="button" id="settingsOk" class="main">Fermer</button>
+  </dialog>
+
+  <dialog id="player">
+    <form id="playerForm">
+      <label class="field">Nom du joueur
+        <input id="playerName" maxlength="14" autocomplete="off">
+      </label>
+      <div class="row"><button type="button" id="playerCancel">Annuler</button><button type="submit" id="playerOk">Ajouter</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

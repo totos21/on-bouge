@@ -1,0 +1,6 @@
+# réglages et données propres à chaque PC
+.claude/
+voix/*
+!voix/index.json
+archives/
+__pycache__/
