@@ -36,6 +36,23 @@ const skinMat = (n, lite) => keep('s' + n + lite, () => {
     { float e = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.5, 0.16, 0.09) * (0.1 + e * 0.45); }`); };   // la lumière pénètre un peu la peau
   return m;
 });
+// peau d'un boxeur : elle garde les marques des coups (rougeur, puis bleu et léger gonflement), sans plaie.
+// lvl : œil gauche, œil droit, pommette gauche, pommette droite, nez, bouche (gauche = x < 0), de 0 à 1
+export function markedSkin(id, lite) {
+  const L = LOOK[id], H = DATA.get(id), P = H.geo.eye.attributes.position, c = [V(), V()], n = [0, 0]; for (let i = 0; i < P.count; i++) { const k = P.getX(i) < 0 ? 0 : 1; c[k].x += P.getX(i); c[k].y += P.getY(i); c[k].z += P.getZ(i); n[k]++; } c.forEach((v, k) => v.divideScalar(n[k]));
+  const m = std({ map: tex('gens/' + L.skin), color: '#ffeee2', ...(lite ? {} : { bumpMap: tex('gens/' + L.skin), bumpScale: 1.6 }), roughness: 0.46, envMapIntensity: 0.8 }), y = (c[0].y + c[1].y) / 2, z = c[0].z, at = [[c[0].x - 0.004, y - 0.008, 0.026], [c[1].x + 0.004, y - 0.008, 0.026], [c[0].x - 0.014, y - 0.04, 0.03], [c[1].x + 0.014, y - 0.04, 0.03], [0, y - 0.036, 0.02], [0.008, y - 0.074, 0.022]];
+  const lvl = m.userData.lvl = { value: [0, 0, 0, 0, 0, 0] }, spot = { value: at.map(a => V(...a)) }, zf = { value: z - 0.045 }; m.userData.own = true;
+  m.customProgramCacheKey = () => 'marques'; m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { lvl, spot, zf }); const f = 'uniform float lvl[6]; uniform vec3 spot[6]; uniform float zf; varying vec3 vB; float mk(int i, vec3 p) { vec2 d = (p.xy - spot[i].xy) / (spot[i].z * 1.25); float e = sin(p.x * 310.0 + float(i)) * sin(p.y * 270.0) * 0.16; return pow(lvl[i], 0.65) * smoothstep(1.25, 0.25, length(d) + e) * step(zf, p.z); }\n';
+    s.vertexShader = f + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vB = position; for (int i = 0; i < 6; i++) transformed += objectNormal * mk(i, position) * (i < 2 ? 0.0015 : 0.004);');
+    s.fragmentShader = f + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    { float r = 0.0, b = 0.0; for (int i = 0; i < 6; i++) { float k = mk(i, vB); r = max(r, k); if (i < 4) b = max(b, k * smoothstep(0.35, 0.85, lvl[i]) * (i < 2 ? 1.0 : 0.6)); }
+      float g = dot(diffuseColor.rgb, vec3(0.33)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.1, 0.08) * (0.25 + g * 1.5), min(1.0, r * 1.25) * 0.76); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.05, 0.2) * (0.3 + g * 2.2), b * 0.9); }`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    { float e = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.5, 0.16, 0.09) * (0.1 + e * 0.45); }`);
+  };
+  return m;
+}
 const hairMat = (n, c) => keep('h' + n + c, () => std({ map: tex('gens/' + n), color: new THREE.Color(c).multiplyScalar(n.includes('ponytail') ? 4.5 : 3.4), roughness: 0.5, alphaTest: 0.32, alphaToCoverage: true, side: THREE.DoubleSide }));
 const eyeMat = (n) => keep('e' + n, () => std({ map: tex('gens/' + n), roughness: 0.12, alphaTest: 0.5, envMapIntensity: 1.3 }));
 const browMat = (n, c) => keep('b' + n + c, () => std({ map: tex('gens/' + n), color: c, roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide }));

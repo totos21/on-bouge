@@ -8,6 +8,8 @@ export const LM = {
   lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lIdx: 19, rIdx: 20,
   lHip: 23, rHip: 24, lKnee: 25, rKnee: 26, lAnk: 27, rAnk: 28, lFoot: 31, rFoot: 32,
 };
+const OPTS = { runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 };
+const SEND_W = 960;      // largeur des images envoyées à la détection : le modèle travaille de toute façon en plus petit
 const MOTION_IDS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26];
 
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -82,7 +84,7 @@ export class Body {
       this.cameraLabel = track?.label || '';
       this.camOk = true;
       this.error = '';
-      this._lastVideoTime = -1; this.pts = null; this.prevPts = null; this.lastSeen = -1e9;
+      this._lastVideoTime = -1; this._res = null; this.pts = null; this.prevPts = null; this.lastSeen = -1e9;
       this.onStream?.(stream);
       return true;
     } catch (e) {
@@ -96,22 +98,53 @@ export class Body {
     }
   }
 
+  // La détection tourne dans un fil séparé (js/pose-worker.js) pour que l'image des jeux reste fluide.
+  // Si le navigateur ne le permet pas, elle tourne comme avant, dans la page.
   async _loadModel() {
+    if (await this._startWorker()) { this.modelOk = true; return; }
+    await this._loadHere();
+  }
+  _startWorker() {
+    if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return false;
+    return new Promise((done) => {
+      let w; try { w = new Worker(new URL('./pose-worker.js', import.meta.url)); } catch { done(false); return; }
+      const fail = (why) => { console.warn('Détection en fil séparé impossible :', why); w.terminate(); if (this.worker === w) { this.worker = null; this.modelOk = false; this._loadHere(); } else done(false); };
+      w.onerror = (e) => fail(e.message);
+      w.onmessage = ({ data: m }) => {
+        if (m.error) return fail(m.error);
+        if (m.ready) { this.worker = w; this.engine = 'fil séparé, ' + m.ready; this._busy = 0; this._bad = 0; done(true); return; }
+        this._busy = 0; this.detectMs = m.ms;
+        if (m.bad) { if (++this._bad > 20) fail(m.bad); return; }
+        this._bad = 0; if (m.pts) this._res = m;
+        const v = this.video; if (this.camOk && v.readyState >= 2 && v.currentTime !== this._lastVideoTime && document.visibilityState === 'visible') { this._lastVideoTime = v.currentTime; this._send(v, performance.now()); }      // la suivante part tout de suite
+      };
+      w.postMessage({ init: true, cdn: CDN, model: MODEL_URL, opts: OPTS, on: this.prefer });
+      this._workerFail = fail;
+    });
+  }
+  async _loadHere() {
     try {
       const vision = await import(`${CDN}/vision_bundle.mjs`);
       const fileset = await vision.FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-      const opts = (delegate) => ({
-        baseOptions: { modelAssetPath: MODEL_URL, delegate },
-        runningMode: 'VIDEO', numPoses: 1,
-        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
-      });
+      const opts = (delegate) => ({ ...OPTS, baseOptions: { modelAssetPath: MODEL_URL, delegate } });
       try { this.landmarker = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
       catch { this.landmarker = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
-      this.modelOk = true;
+      this.modelOk = true; this.engine = 'page';
     } catch (e) {
       console.error(e);
       if (!this.error) this.error = 'Impossible de charger la détection du corps. Vérifiez la connexion Internet puis rechargez.';
     }
+  }
+  // une image part vers le fil de détection ; une seule à la fois, toujours la plus récente
+  _send(v, now) {
+    this._busy = now;
+    const w = Math.min(SEND_W, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth), wk = this.worker;
+    createImageBitmap(v, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' }).then((img) => { if (this.worker === wk) wk.postMessage({ t: now, img }, [img]); else img.close(); }).catch(() => { this._busy = 0; });
+  }
+  _take(pts, world, t, W, H) {
+    this.frameDt = Math.min(0.25, (t - this._lastIngest) / 1000);
+    this._ingest(pts, t, W, H); this._ingestWorld(world); this.lastSeen = this.now;
+    this.frame = (this.frame || 0) + 1;      // numéro d'image : js/teens/rig.js ne traite chaque image qu'une fois
   }
 
   // Rectangle où la vidéo est dessinée (mode "cover", plein écran)
@@ -125,19 +158,20 @@ export class Body {
   update(now, dt, W, H) {
     this.now = now; this.W = W; this.H = H;
     const v = this.video;
+    if (this._res) { const m = this._res; this._res = null; if (m.t >= this._lastIngest + 1) this._take(m.pts, m.world, m.t, W, H); }
     if (this.tracking && v.readyState >= 2 && v.currentTime !== this._lastVideoTime) {
-      this._lastVideoTime = v.currentTime;
-      let res = null;
-      try { res = this.landmarker.detectForVideo(v, now); } catch (e) { console.warn(e); }
-      const raw = res?.landmarks?.[0];
-      if (raw) {
-        this.frameDt = Math.min(0.25, (now - this._lastIngest) / 1000);
-        this._ingest(raw, now, W, H); this._ingestWorld(res.worldLandmarks?.[0]); this.lastSeen = now;
-        this.frame = (this.frame || 0) + 1;      // numéro d'image : js/teens/rig.js ne traite chaque image qu'une fois
+      if (this.worker) {
+        if (!this._busy) { this._lastVideoTime = v.currentTime; this._send(v, now); }
+        else if (now - this._busy > 12000) this._workerFail('plus de réponse');
+      } else if (this.landmarker) {
+        this._lastVideoTime = v.currentTime;
+        let res = null;
+        try { res = this.landmarker.detectForVideo(v, now); } catch (e) { console.warn(e); }
+        if (res?.landmarks?.[0]) this._take(res.landmarks[0], res.worldLandmarks?.[0], now, W, H);
       }
     }
     if (now - this.lastSeen > 600) {
-      this.pts = null; this.prevPts = null; this.world = null;
+      this.pts = null; this.prevPts = null; this.world = null; this.raw = null;
       this.motion *= Math.exp(-dt * 4);
     }
     this.present = !!this.pts;
@@ -147,6 +181,7 @@ export class Body {
   _ingest(raw, now, W, H) {
     const r = this.coverRect(W, H);
     const fresh = raw.map(p => ({ x: W - (r.x + p.x * r.w), y: r.y + p.y * r.h, v: p.visibility ?? 1 }));
+    this.raw = { pts: fresh.map(p => ({ ...p })), world: null };      // positions du moment, sans lissage : pour les gestes très rapides
     if (!this.pts) {
       this.pts = fresh;
       this.prevPts = null;
@@ -178,6 +213,7 @@ export class Body {
   // Points en mètres (z négatif = vers la caméra), lissés : servent aux gestes des jeux des Grands
   _ingestWorld(w) {
     if (!w) { this.world = null; return; }
+    if (this.raw) this.raw.world = w;
     if (!this.world) { this.world = w.map(p => ({ x: p.x, y: p.y, z: p.z })); return; }
     for (let i = 0; i < w.length; i++) { const p = this.world[i], a = 0.65; p.x += (w[i].x - p.x) * a; p.y += (w[i].y - p.y) * a; p.z += (w[i].z - p.z) * a; }
   }

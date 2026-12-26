@@ -15,7 +15,12 @@ function feed(b, p, dt) {
 const guard = (s) => ({ el: [s * 0.22, -0.28, -0.12], wr: [s * 0.13, -0.45, -0.2] }), jab = (s, k) => { const g = guard(s); return { el: mix(g.el, [s * 0.17, -0.5, -0.28], k), wr: mix(g.wr, [s * 0.12, -0.53, -0.54], k) }; };
 const wheel = (p, a, up = 0) => { const z = -0.35, h = -0.3 - up; p.l = { el: [-0.24, -0.25, -0.15], wr: [-0.18 * Math.cos(a), h - 0.18 * Math.sin(a), z] }; p.r = { el: [0.24, -0.25, -0.15], wr: [0.18 * Math.cos(a), h + 0.18 * Math.sin(a), z] }; };
 const BOTS = {
-  boxing(g, p, t, m) { p.l = guard(-1); p.r = guard(1); const f = g.foe; if (!f) return; if ((f.st === 'wind' && f.t > 0.2) || f.st === 'hit') { p.lean = -f.side * 0.24; return; } const c = t % 0.8, s = f.guard === 1 ? -1 : f.guard === -1 ? 1 : Math.floor(t / 0.8) % 2 ? 1 : -1; if (c < 0.05) m.s = s; const k = c < 0.13 ? c / 0.13 : c < 0.2 ? 1 : c < 0.4 ? 1 - (c - 0.2) / 0.2 : 0; if (m.s) p[m.s < 0 ? 'l' : 'r'] = jab(m.s, k); },
+  // params.gap : secondes entre deux coups (0.2 = rafale, 0.5 = tranquille) ; params.brute : ne se protège jamais
+  boxing(g, p, t, m) {
+    p.l = guard(-1); p.r = guard(1); const f = g.foe, gap = g.params.gap || 0.3; if (!f) return; const slow = g.params.react ?? 0.3;
+    if (!g.params.brute && !g.fall && ((f.st === 'wind' && f.t > slow) || f.st === 'hit')) { if (f.big) p.lean = -f.side * 0.24; return; }
+    const n = Math.floor(t / gap), c = t - n * gap, s = n % 2 ? 1 : -1, up = 0.12, k = c < up ? c / up : 1, o = 1 - cl(c / 0.18, 0, 1); p[s < 0 ? 'l' : 'r'] = jab(s, k); if (o > 0 && n) p[s < 0 ? 'r' : 'l'] = jab(-s, o);
+  },
   bowling(g, p, t, m) { if (g.st !== 'aim') { m.t0 = t; m.x = 0.035 + rnd() * 0.12; return; } const u = t - (m.t0 || 0) - 0.8; p.dx = (m.x || 0) * 0.65; const a = u < 0 ? 0 : u < 0.6 ? -0.7 * u / 0.6 : u < 1 ? -0.7 + 2.2 * (u - 0.6) / 0.4 : Math.max(0, 1.5 - (u - 1) * 2); p.r = { el: [0.2, -0.5 + 0.27 * Math.cos(a), -0.27 * Math.sin(a)], wr: [0.2, -0.5 + 0.53 * Math.cos(a), -0.53 * Math.sin(a)] }; if (u > 2.5) m.t0 = t; },
   fitness(g, p, t) { if (g.bt < 0) return; const id = g.cur; if (id === 'squat') p.dy = 0.32 * Math.max(0, Math.sin(t * 3.2)); if (id === 'jack' && Math.sin(t * 5) > 0) { p.ank = 0.38; p.l = { el: [-0.3, -0.75, 0], wr: [-0.2, -1, 0] }; p.r = { el: [0.3, -0.75, 0], wr: [0.2, -1, 0] }; } if (id === 'knee') p.knee = [0.42 - 0.38 * Math.max(0, Math.sin(t * 5)), 0.42 - 0.38 * Math.max(0, -Math.sin(t * 5))]; if (id === 'box') { const c = (t * 1.6) % 1, s = Math.floor(t * 1.6) % 2 ? 1 : -1, k = c < 0.2 ? c / 0.2 : c < 0.3 ? 1 : c < 0.65 ? 1 - (c - 0.3) / 0.35 : 0; p.l = guard(-1); p.r = guard(1); p[s < 0 ? 'l' : 'r'] = jab(s, k); } },
   drive(g, p, t, m) {
@@ -48,7 +53,7 @@ const BOTS = {
 // renvoie le résultat d'une partie complète ; idle : le joueur reste immobile
 export async function play(id, { params, idle = false, max = 420, until = null } = {}) {
   const b = app.body, orig = b.update; for (const s of Object.values(app.scenes)) delete s.update;
-  const dt = 1 / 60, m = {}; let now = performance.now(), n = 0, err = null; b.camOk = b.modelOk = true; b.pts = b.world = null; b.mouse.last = -1e9; b.update = () => {};
+  const dt = 1 / 60, m = {}; let now = performance.now(), n = 0, err = null; b.camOk = b.modelOk = true; b.pts = b.world = b.raw = null; b.mouse.last = -1e9; b.update = () => {};
   app.go(id, params); const g = app.scene; const upd = Object.getPrototypeOf(g).update; g.update = () => {}; g.countLen = 5;
   try { for (; n < max * 60 && g.phase !== 'end'; n++) {
     now += dt * 1000; b.now = now; b.W = app.W; b.H = app.H; if (n % 2 === 0) { const p = stand(); if (!idle && g.phase === 'play') BOTS[id](g, p, n * dt, m); else if (!idle && id === 'drive') wheel(p, 0); feed(b, p, dt * 2); } b._computeHitters(); upd.call(g, dt); app.fx.update(dt);
@@ -64,7 +69,7 @@ const KIDS = {
   pets(g, p, t) { const P = g.pet; if (P?.st === 'stay' && P.top) hand(p, P.x < 0 ? 'l' : 'r', { x: P.top.x + Math.sin(t * 5) * 45, y: P.top.y + app.H * 0.17 }); },
 };
 export async function playKid(id, { mode = 'joue', secs = 130, until = null } = {}) {
-  const b = app.body, orig = b.update; b.update = () => {}; b.camOk = b.modelOk = true; b.pts = b.world = null; b.mouse.last = -1e9; app.go(id);
+  const b = app.body, orig = b.update; b.update = () => {}; b.camOk = b.modelOk = true; b.pts = b.world = b.raw = null; b.mouse.last = -1e9; app.go(id);
   const g = app.scene, U = Object.getPrototypeOf(g).update, m = {}; g.update = () => {}; let now = performance.now(), err = null, n = 0, fled = 0;
   try { for (; n < secs * 60 && app.scene === g; n++) {
     now += 1000 / 60; b.now = now; b.W = app.W; b.H = app.H;

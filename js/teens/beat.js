@@ -34,7 +34,12 @@ export function startBeat(sound, id) {
 }
 // ---- bruitages des Grands ----
 export const sfx = (s) => ({
-  punch: (p = 1) => { s.noise({ dur: 0.12, vol: 0.6 * p, type: 'lowpass', f0: 1500, f1: 200 }); s.tone({ f0: 190, f1: 50, dur: 0.16, vol: 0.6 * p }); },
+  // coup porté : claquement du cuir puis choc sourd, jamais deux fois pareil ; low : au ventre, plus mat
+  punch: (p = 1, low = false, strong = false) => {
+    const k = 0.88 + Math.random() * 0.26; if (!low) s.noise({ dur: 0.035, vol: 0.5 * p, type: 'highpass', f0: 2300 * k }); s.noise({ dur: strong ? 0.17 : 0.11, vol: 0.62 * p, type: 'lowpass', f0: (low ? 700 : 1600) * k, f1: 180 });
+    s.tone({ f0: (low ? 135 : 190) * k, f1: 45, dur: strong ? 0.22 : 0.14, vol: 0.62 * p }); if (strong) s.tone({ f0: 82 * k, f1: 34, dur: 0.26, vol: 0.4 * p });
+  },
+  guard: () => { const k = 0.9 + Math.random() * 0.2; s.noise({ dur: 0.06, vol: 0.32, type: 'lowpass', f0: 1000 * k, f1: 300 }); s.tone({ f0: 240 * k, f1: 130, dur: 0.07, vol: 0.2 }); },
   block: () => { s.tone({ type: 'square', f0: 420, f1: 300, dur: 0.08, vol: 0.12 }); s.noise({ dur: 0.07, vol: 0.3, f0: 900 }); },
   hurt: () => { s.tone({ type: 'sawtooth', f0: 220, f1: 60, dur: 0.3, vol: 0.35, filter: { type: 'lowpass', freq: 900 } }); s.noise({ dur: 0.2, vol: 0.4, type: 'lowpass', f0: 700 }); },
   bell: (n = 1) => { for (let i = 0; i < n; i++) for (const f of [1180, 1770, 2360]) s.tone({ type: 'triangle', f0: f, dur: 0.7, vol: 0.14, at: i * 0.25 }); },

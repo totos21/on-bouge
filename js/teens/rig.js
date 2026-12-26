@@ -6,7 +6,8 @@ const L = { nose: 0, sh: [11, 12], el: [13, 14], wr: [15, 16], idx: [19, 20], hi
 
 // Réglages de sensibilité, au même endroit pour pouvoir les ajuster facilement
 export const TUNE = {
-  punchAngle: 138, punchReach: 0.3, punchAngVel: 200, punchReachVel: 1.1, punchRearmAngle: 22, punchRearmReach: 0.1,
+  // coups de poing : trajet minimal (en largeurs d'épaules) parcouru en moins de punchWin secondes
+  punchWin: 0.27, punchIn: 0.13, punchPath: 0.3, punchElbow: 0.2, punchUp: 0.55, punchSwing: 0.6, backIn: 0.1, backElbow: 0.14, punchHold: 0.45,
   leanFull: 0.75, tiltFull: 0.5, crouchFull: 0.85,
   flick: 1.0, flickAll: 1.9, flickCool: 0.28, aimX: 1.25, aimY: 0.95, aimLag: 0.13, buttonHold: 30,
   swingVel: 1.0, swingRise: 2.6, wheelFull: 0.75, pitchFull: 0.42, pitchDead: 0.12,
@@ -17,7 +18,7 @@ const angleAt = (a, b, c) => {
   const d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
   return Math.acos(clamp(d / ((Math.hypot(...u) * Math.hypot(...v)) || 1), -1, 1)) * 180 / Math.PI;
 };
-const mkHand = () => ({ ok: false, x: 0, y: 0, reach: 0, angle: 90, reachVel: 0, angVel: 0, armed: true, maxReach: 0, minAngle: 0, vx: 0, vy: 0, tx: 0, ty: 0, tvy: 0, wvy: 0, fwd: 0, fwdVel: 0, back: -9, lowX: 0, lateral: 0 });
+const mkHand = () => ({ ok: false, x: 0, y: 0, reach: 0, angle: 90, reachVel: 0, angVel: 0, el: 0.7, ext: 0, armed: true, tr: [], hung: -9, hitT: -9, vx: 0, vy: 0, tx: 0, ty: 0, tvy: 0, wvy: 0, fwd: 0, fwdVel: 0, back: -9, lowX: 0, lateral: 0 });
 
 export class Rig {
   constructor() { this.keys = new Set(); this.trig = 0; this.reset(); }   // trig : secondes pendant lesquelles le bouton remplace le coup de poignet
@@ -44,9 +45,35 @@ export class Rig {
     this.run += (clamp(c / TUNE.runFull, 0, 1.15) - this.run) * Math.min(1, dt * 6);
   }
 
+  // Coup de poing. Vu de face, un bras tendu vers la caméra paraît plié et la profondeur est trop imprécise : on lit donc l'image.
+  // Un coup, c'est la main qui file vers l'axe du corps (« inn ») ou le coude qui se lève (« el » diminue) ; le retour fait l'inverse.
+  fist(h, side, i, P, S) {
+    const a = P[11], b = P[12], w = P[L.wr[i]], e = P[L.el[i]], out = i ? 1 : -1, t = this.t;
+    const q = { t, inn: -out * (w.x - (a.x + b.x) / 2) / S, y: (w.y - (a.y + b.y) / 2) / S, el: (e.y - P[L.sh[i]].y) / S };
+    const z = h.tr.at(-1); if (z) for (const c of ['inn', 'y', 'el']) q[c] = z[c] + (q[c] - z[c]) * 0.7;      // à peine lissé : retire le tremblement
+    if (q.y > 1.15) h.hung = t;                          // bras le long du corps : lever la garde n'est pas un coup
+    h.el = q.el; h.ext = clamp((0.62 - q.el) / 0.4, 0, 1); h.px = -out * q.inn; h.py = q.y;
+    if (!h.armed) {
+      h.top.inn = Math.max(h.top.inn, q.inn); h.top.el = Math.min(h.top.el, q.el);
+      if (h.top.inn - q.inn > TUNE.backIn || q.el - h.top.el > TUNE.backElbow || t - h.hitT > TUNE.punchHold) { h.armed = true; h.tr = h.tr.slice(-1); }
+    }
+    h.tr.push(q); while (h.tr.length && t - h.tr[0].t > TUNE.punchWin) h.tr.shift();
+    if (!h.armed || q.y > 1.15 || this.calibrating) return;
+    const hung = t - h.hung < 0.45;
+    for (let j = h.tr.length - 2; j >= 0; j--) {
+      const o = h.tr[j], inn = q.inn - o.inn, up = o.y - q.y, el = o.el - q.el, path = Math.hypot(inn, up), dt = Math.max(0.03, t - o.t);
+      const hit = hung ? inn > 0.45 || (el > 0.28 && inn > 0) : (inn > TUNE.punchIn && inn > path * 0.32 && path > TUNE.punchPath && el > -0.12) || (el > TUNE.punchElbow && inn > -0.05) || (up > TUNE.punchUp && t - h.hung > 0.8 && inn > 0.02 && el > -0.1);
+      if (!hit) continue;
+      const kind = up > 0.5 && o.y > 0.4 ? 'upper' : inn > TUNE.punchSwing && inn > Math.abs(up) * 1.6 ? 'hook' : 'jab';
+      h.armed = false; h.hitT = t; h.top = { inn: q.inn, el: q.el };
+      this.queue.push({ t: 'punch', side, kind, low: kind !== 'upper' && q.y > 0.3, y: q.y, power: clamp(0.35 + Math.max(path, el * 1.3) / dt / 14, 0.4, 1) }); return;
+    }
+  }
+
   // ---- une nouvelle image de la caméra ----
   // pts : 33 points {x,y,v} en pixels (miroir) ; world : 33 points {x,y,z} en mètres (z négatif = vers la caméra)
-  ingest(pts, world, dt) {
+  // raw : les mêmes points sans lissage, pour les coups de poing (le lissage retarde et écrase les gestes vifs)
+  ingest(pts, world, dt, raw = null) {
     dt = clamp(dt, 0.012, 0.25);
     const ok = (i, m = 0.35) => pts[i].v >= m;
     const s = L.sh.map(i => pts[i]);
@@ -77,7 +104,7 @@ export class Rig {
     ['l', 'r'].forEach((k, i) => {
       const h = this.h[k], w = pts[L.wr[i]], sh = s[i], was = h.ok;
       h.ok = ok(L.wr[i], 0.3);
-      if (!h.ok) { h.reachVel = h.angVel = h.vx = h.vy = h.tvy = h.wvy = h.fwdVel = 0; h.guard = false; return; }
+      if (!h.ok) { h.tr = []; h.armed = true; h.reachVel = h.angVel = h.vx = h.vy = h.tvy = h.wvy = h.fwdVel = 0; h.guard = false; return; }
       const x = (w.x - mid.x) / S, y = (w.y - mid.y) / S;
       const tip = ok(L.idx[i], 0.3) ? pts[L.idx[i]] : w;
       const tx = (tip.x - sh.x) / S, ty = (tip.y - sh.y) / S, flick = (tip.y - w.y) / S;
@@ -87,16 +114,9 @@ export class Rig {
       sum += Math.hypot(h.vx, h.wvy);
       Object.assign(h, { x, y, tx, ty, flick, reach, angle: ang });
 
-      // coup de poing : le bras se détend vite, main à hauteur du buste ou plus haut
-      if (!h.armed) {
-        h.maxReach = Math.max(h.maxReach, reach); h.maxAngle = Math.max(h.maxAngle, ang);
-        if (h.maxReach - reach > TUNE.punchRearmReach || h.maxAngle - ang > TUNE.punchRearmAngle) h.armed = true;
-      } else if (y < 0.75 && (ang > TUNE.punchAngle || reach > TUNE.punchReach) && (h.angVel > TUNE.punchAngVel || h.reachVel > TUNE.punchReachVel)) {
-        h.armed = false; h.maxReach = reach; h.maxAngle = ang;
-        this.queue.push({ t: 'punch', side: k, power: clamp(0.5 + Math.max(h.angVel / 900, h.reachVel / 5), 0.5, 1) });
-      }
+      this.fist(h, k, i, raw?.pts || pts, S);
       const nose = pts[0];
-      h.guard = y < 0.3 && y > -1.6 && Math.abs(w.x - nose.x) < 0.95 * S && ang < 118;
+      h.guard = y < 0.3 && y > -1.6 && Math.abs(w.x - nose.x) < 0.95 * S && ang < 118 && h.el > 0.36;      // coudes en bas : bras repliés
 
       // lancer de boule : la main basse part en arrière, puis revient vite vers l'avant
       if (y > 0.75) {
@@ -175,7 +195,7 @@ export class Rig {
 
   // ---- à chaque image du jeu ---- (body : js/pose.js ; W,H : taille de l'écran)
   update(dt, body, W, H) {
-    if (body.pts && body.frame !== this._frame) { this._frame = body.frame; this.ingest(body.pts, body.world, body.frameDt || 0.033); }
+    if (body.pts && body.frame !== this._frame) { this._frame = body.frame; this.ingest(body.pts, body.world, body.frameDt || 0.033, body.raw); }
     if (!body.pts) this.present = false;
     if (!this.present) this.runTick(dt);
     const mouseOn = body.mouse.last > 0 && (!this.present || body.now - body.mouse.last < 1200);

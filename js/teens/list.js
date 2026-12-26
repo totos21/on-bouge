@@ -1,5 +1,5 @@
 export const TEEN_GAMES = [
-  { id: 'boxing', title: 'Boxe', color: '#FF4A36', how: [['🥊', 'Coups droits, un bras après l’autre'], ['↔️', 'Penche-toi pour esquiver'], ['🛡️', 'Lève les deux mains pour te protéger']] },
+  { id: 'boxing', title: 'Boxe', color: '#FF4A36', how: [['🥊', 'Frappe des deux mains, aussi vite que tu veux'], ['🛡️', 'Gant jaune allumé : mains devant le visage'], ['↔️', 'Gant rouge allumé : penche-toi ou accroupis-toi']] },
   { id: 'bowling', title: 'Bowling', color: '#2B59FF', how: [['↔️', 'Fais un pas de côté pour te placer'], ['🎳', 'Bras en arrière, puis lance vers l’avant'], ['🌀', 'Finis le geste sur le côté pour l’effet']] },
   { id: 'fitness', title: 'Fitness', color: '#FF6FB0', how: [['🧍', 'Recule : on doit voir tes genoux'], ['👀', 'Imite le coach'], ['🔥', 'Remplis l’objectif pour le bonus']] },
   { id: 'drive', title: 'Course et avion', color: '#FFD400', how: [], records: [['drive-car', 'Course'], ['drive-plane', 'Avion']] },

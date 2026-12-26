@@ -47,7 +47,7 @@ Des jeux en 3D pour les ados et les adultes. La difficulté monte, on peut perdr
 | | |
 |---|---|
 | ![Boxe](captures/boxe.jpg) | ![Bowling](captures/bowling.jpg) |
-| **Boxe**<br>Coups droits, esquives et garde face à un partenaire d'entraînement. | **Bowling**<br>Un pas pour se placer, le bras en arrière, et on lance. Finir le geste sur le côté donne de l'effet. |
+| **Boxe**<br>On se défoule : rafales de directs, crochets et uppercuts, garde, esquives, jauge de rage et compte au tapis. | **Bowling**<br>Un pas pour se placer, le bras en arrière, et on lance. Finir le geste sur le côté donne de l'effet. |
 | ![Fitness](captures/fitness.jpg) | ![Course](captures/course.jpg) |
 | **Fitness**<br>Squats, jumping jacks, montées de genoux et boxe : on imite le coach. | **Course**<br>Les deux mains sur un volant imaginaire, six tours, des turbos au sol. |
 | ![Avion](captures/avion.jpg) | ![Tir sur rails](captures/tir.jpg) |
@@ -85,7 +85,7 @@ Du JavaScript simple, sans étape de compilation : `index.html` charge directeme
 
 | Dossier | Contenu |
 |---|---|
-| `js/pose.js` | la caméra et la détection du corps |
+| `js/pose.js`, `js/pose-worker.js` | la caméra et la détection du corps (dans un fil séparé) |
 | `js/scenes`, `js/kids` | les menus et les jeux des Petits |
 | `js/teens` | la salle d'arcade et les jeux des Grands |
 | `js/tunes.js`, `sons` | les musiques et les bruits de foule, créés par programme |

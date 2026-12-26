@@ -193,7 +193,7 @@ export class Stage {
     // (au-delà de 0,15 s, c'est la fenêtre qui était en arrière-plan)
     if (realDt < 0.15) this.slow = clamp(this.slow + (realDt > 0.03 ? realDt : -dt * 0.5), 0, 4);
     if (this.slow >= 3 && this.q > 0.55) { this.q -= 0.15; this.slow = 0; }
-    let pr = Math.min(1.5, devicePixelRatio || 1) * this.q * (world.fine || 1); if (world.real && !this.hi) pr = Math.min(pr, Math.sqrt(1.05e6 / (W * H)));   // décor réaliste sur puce Intel : au plus 1 million de points
+    let pr = Math.min(1.5, devicePixelRatio || 1) * this.q * (world.fine || 1); if (world.real && !this.hi) pr = Math.min(pr, Math.sqrt((world.maxPx || 1.05e6) / (W * H)));   // décor réaliste sur puce Intel : au plus 1 million de points
          // fine : image calculée plus finement (fourrure)
     if (W !== this.W || H !== this.H || pr !== this.pr) { this.W = W; this.H = H; this.pr = pr; this.r.setPixelRatio(pr); this.r.setSize(W, H, false); }
     const cam = world.camera;
@@ -202,7 +202,10 @@ export class Stage {
     const a = world.shakeAmt, p = cam.position;
     const ox = (Math.random() - 0.5) * a, oy = (Math.random() - 0.5) * a;
     p.x += ox; p.y += oy;
+    // jeux nerveux sur puce Intel : l'ombre est refaite une image sur deux
+    const half = world.halfShadow && !this.hi; this.r.shadowMap.autoUpdate = !half; if (half && (this.even = !this.even)) this.r.shadowMap.needsUpdate = true;
     this.r.render(world.scene, cam);
+    if (half) this.r.info.render.frame++;      // sinon Three.js croit les squelettes déjà à jour quand l'ombre a été sautée : corps en retard d'une image
     p.x -= ox; p.y -= oy;
   }
   // point 3D -> pixels écran ; z < 1 = devant la caméra

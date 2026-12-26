@@ -76,7 +76,7 @@ On peut perdre, la difficulté monte, et chaque joueur a ses records. En bas de 
 
 | Jeu | Gestes |
 |---|---|
-| **Boxe** | Coups droits avec chaque bras. Se pencher du côté de la flèche pour esquiver, lever les deux mains pour se protéger. Flèche rouge : la garde ne suffit pas, il faut esquiver. L'adversaire protège un côté : frapper avec l'autre main. |
+| **Boxe** | Frapper librement des deux mains, aussi vite qu'on veut : directs, crochets, uppercuts, à la tête ou au ventre. L'adversaire couvre l'un ou l'autre ; insister finit par casser sa garde. Son visage garde les marques des coups (rougeurs, œil au beurre noir), sans sang. Son gant s'allume avant qu'il frappe : jaune, mains devant le visage ; rouge, se pencher ou s'accroupir. La jauge de rage pleine, il ne se défend plus pendant 6 secondes. Au tapis, frapper vite dans le vide pour se relever (trois chutes au plus). |
 | **Bowling** | Un pas de côté pour se placer, bras en arrière, puis lancer vers l'avant. Finir le geste sur le côté donne de l'effet. |
 | **Fitness** | Imiter le coach : squats, jumping jacks, montées de genoux, boxe. Reculer pour que les genoux soient visibles. |
 | **Course** | Les deux mains sur un volant imaginaire. L'accélération est automatique, les flèches jaunes au sol donnent un turbo. Six tours, finir dans les 3 premiers. |

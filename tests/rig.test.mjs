@@ -35,6 +35,11 @@ test('coups droits : un coup = un évènement, du bon côté', () => {
   assert.deepEqual(ev.filter(e => e.t === 'punch').map(e => e.side), ['l', 'r', 'l', 'r']);
 });
 test('garde levée, sans coup', () => { const r = ready(); const ev = run(r, 2, (p) => { p.l = guardArm(-1); p.r = guardArm(1); }); assert.ok(r.guard); assert.equal(ev.filter(e => e.t === 'punch' && e.at > 0.4).length, 0); });
+test('lever la garde tranquillement, saluer, baisser les bras : pas de coup', () => {
+  const r = ready(), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), arm = (s, k) => { const d = { el: [s * 0.25, -0.22, 0], wr: [s * 0.27, 0.02, -0.03] }, g = guardArm(s); return { el: mix(d.el, g.el, k), wr: mix(d.wr, g.wr, k) }; };
+  const ev = run(r, 6, (p, k, t) => { const u = t < 1 ? 0 : t < 1.5 ? (t - 1) / 0.5 : t < 4 ? 1 : t < 4.6 ? 1 - (t - 4) / 0.6 : 0; p.l = arm(-1, u); p.r = arm(1, u); });
+  assert.deepEqual(ev.filter(e => e.t === 'punch'), []);
+});
 test('esquive : se pencher ou faire un pas', () => {
   let r = ready(); run(r, 0.6, (p, k) => { p.lean = 0.2 * Math.min(1, k * 2); }); assert.ok(r.lean > 0.42, 'penché ' + r.lean);
   r = ready(); run(r, 0.6, (p, k) => { p.dx = -0.25 * Math.min(1, k * 2); }); assert.ok(r.lean < -0.42, 'pas ' + r.lean);
