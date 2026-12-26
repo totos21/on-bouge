@@ -104,3 +104,7 @@ node --test tests/*.mjs
 - Moteur 3D : [Three.js](https://threejs.org)
 - Personnages : [MakeHuman](https://static.makehumancommunity.org) (CC0)
 - Matières photographiées : [Poly Haven](https://polyhaven.com) (CC0)
+
+## Licence
+
+Le code est sous [licence MIT](LICENSE) : vous pouvez le réutiliser et le modifier, en gardant la mention de l'auteur. Les personnages MakeHuman et les matières Poly Haven restent sous CC0.
