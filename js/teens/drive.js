@@ -1,34 +1,26 @@
-// Course de voiture (volant imaginaire) ou pilotage d'avion (manche imaginaire), au choix.
+// Course de voiture (volant imaginaire) ou pilotage d'avion (sky.js), au choix.
 import { TeenGame } from './game.js';
-import { THREE, V, C, box, cyl, plane, torus, canvasTex, damp, clamp, lerp, instanced, place } from './engine.js';
+import { THREE, V, C, box, cyl, plane, canvasTex, damp, clamp, lerp, instanced, place } from './engine.js';
 import { RealWorld, Puff, std, flakes } from './real.js';
 import { pbr, pbrTex, metal, paint, bright, lighten } from './mats.js';
-import { part, join, vpaint } from './gear.js';
+import { part, join } from './gear.js';
 import { Crowd } from './people.js';
-import { grassMat, forest, hills, sea, island, seaStack, balloon, cloudBank, shoalTime } from './nature.js';
-import { raceCar, biplane } from './vehicles.js';
+import { grassMat, forest, hills } from './nature.js';
+import { raceCar } from './vehicles.js';
+import { Sky, SKY_HOW } from './sky.js';
 import { txt, panel, bar, HoldButton, cursors, INK } from './hud.js';
 import { startBeat } from './beat.js';
 import { drawEmoji } from '../draw.js';
 import { CIRCUITS, circuit, Track, HALF } from './circuits.js';
 import { PAYS, decor } from './pays.js';
 import { best } from './list.js';
+import { flag } from './flags.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const HOW = {
   car: [['🖐️', 'Tiens un volant devant toi, à deux mains'], ['🏎️', 'Tourne-le : la voiture accélère toute seule'], ['⚡', 'Flèches jaunes : turbo. Tremplins : ça vole !']],
-  plane: [['🖐️', 'Tiens le manche à deux mains'], ['↔️', 'Incline pour tourner'], ['↕️', 'Lève les mains pour monter, baisse-les pour descendre']],
+  plane: SKY_HOW,
 };
-// drapeaux dessinés (Windows n'a pas les émojis de drapeaux) : w x h, coin en haut à gauche
-const FLAGS = {
-  france(c, w, h) { ['#0b3b9c', '#fff', '#e1202c'].forEach((k, i) => { c.fillStyle = k; c.fillRect(i * w / 3, 0, w / 3 + 1, h); }); },
-  suisse(c, w, h) { c.fillStyle = '#d8121f'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; const a = h * 0.2; c.fillRect(w / 2 - a / 2, h * 0.2, a, h * 0.6); c.fillRect(w / 2 - h * 0.3, h / 2 - a / 2, h * 0.6, a); },
-  egypte(c, w, h) { ['#d3121e', '#fff', '#111'].forEach((k, i) => { c.fillStyle = k; c.fillRect(0, i * h / 3, w, h / 3 + 1); }); c.fillStyle = '#c99a2e'; c.beginPath(); c.moveTo(w * 0.42, h * 0.37); c.lineTo(w * 0.5, h * 0.42); c.lineTo(w * 0.58, h * 0.37); c.lineTo(w * 0.55, h * 0.6); c.lineTo(w * 0.45, h * 0.6); c.fill(); },
-  japon(c, w, h) { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#c8102e'; c.beginPath(); c.arc(w / 2, h / 2, h * 0.3, 0, 7); c.fill(); },
-  usa(c, w, h) { for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#fff' : '#b8202f'; c.fillRect(0, i * h / 13, w, h / 13 + 0.6); } c.fillStyle = '#27356b'; c.fillRect(0, 0, w * 0.42, h * 7 / 13); c.fillStyle = '#fff'; for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(w * (0.05 + i * 0.08), h * (0.07 + j * 0.13), h * 0.026, 0, 7); c.fill(); } },
-  bresil(c, w, h) { c.fillStyle = '#0a9a43'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd91a'; c.beginPath(); c.moveTo(w / 2, h * 0.1); c.lineTo(w * 0.93, h / 2); c.lineTo(w / 2, h * 0.9); c.lineTo(w * 0.07, h / 2); c.fill(); c.fillStyle = '#1b2f86'; c.beginPath(); c.arc(w / 2, h / 2, h * 0.24, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = h * 0.045; c.beginPath(); c.arc(w * 0.44, h * 0.84, h * 0.42, -1.95, -0.95); c.stroke(); },
-};
-const flag = (c, id, x, y, w, h) => { c.save(); c.translate(x, y); c.fillStyle = INK; c.fillRect(-4, -4, w + 8, h + 8); c.beginPath(); c.rect(0, 0, w, h); c.clip(); FLAGS[id](c, w, h); c.restore(); };
 const TRACES = new Map(), trace = (id) => { if (!TRACES.has(id)) TRACES.set(id, new Track(circuit(id))); return TRACES.get(id); };
 // plan du circuit centré en (x, y), dans un carré de côté w ; rend la fonction mètres -> pixels
 function plan(c, T, x, y, w, lw, col = '#fff') {
@@ -89,13 +81,9 @@ export class DriveGame extends TeenGame {
   idle(dt) { this.mode === 'plane' ? this.skyMove(dt, false) : this.carMove(dt, false); }
   after(dt) { this.idle(dt); }
   step(dt) { this.mode === 'plane' ? this.skyMove(dt, true) : this.carMove(dt, true); }
-  hud(c, W, H, u) { this.mode === 'plane' ? this.skyHud(c, W, H, u) : this.carHud(c, W, H, u); if (!this.rig.present) txt(c, 'Sans caméra : flèches du clavier ou souris', W / 2, H * 0.94, H * 0.028, { body: true }); else if (!this.rig.wheelOk) txt(c, 'Lève les deux mains devant toi', W / 2, H * 0.9, H * 0.045, { color: C.yellow }); this.wheelHud(c, W, H); }
+  hud(c, W, H, u) { const car = this.mode !== 'plane'; car ? this.carHud(c, W, H, u) : this.skyHud(c, W, H, u); if (!this.rig.present) txt(c, 'Sans caméra : flèches du clavier ou souris', W / 2, H * 0.94, H * 0.028, { body: true }); else if (car && !this.rig.wheelOk) txt(c, 'Lève les deux mains devant toi', W / 2, H * 0.9, H * 0.045, { color: C.yellow }); if (car) this.wheelHud(c, W, H); }
   wheelHud(c, W, H) {
     const r = H * 0.075, x = W - r * 1.6, y = H - r * 1.6;
-    if (this.mode === 'plane') {   // jauge monter / descendre, à côté du manche
-      const gx = x - r * 1.75, gh = r * 1.9, p = this.rig.out.pitch; c.fillStyle = INK; c.fillRect(gx - 13, y - gh / 2 - 5, 26, gh + 10); c.fillStyle = '#fff'; c.fillRect(gx - 8, y - gh / 2, 16, gh);
-      c.fillStyle = C.teal; c.fillRect(gx - 8, Math.min(y, y - p * gh / 2), 16, Math.abs(p) * gh / 2); c.fillStyle = INK; c.fillRect(gx - 13, y - 2, 26, 4);
-    }
     c.save(); c.translate(x, y); c.rotate(this.rig.out.wheel * 0.9); c.lineWidth = r * 0.42; c.strokeStyle = INK; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); c.lineWidth = r * 0.22; c.strokeStyle = this.rig.wheelOk || !this.rig.present ? C.yellow : '#fff'; c.stroke();
     c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.moveTo(0, 0); c.lineTo(0, r); c.stroke(); c.restore();
   }
@@ -216,61 +204,5 @@ export class DriveGame extends TeenGame {
     // mini-plan, à l'échelle du circuit
     const f = plan(c, this.T, W - H * 0.17, H * 0.42, H * 0.24, 5); for (const o of [...this.foes, this.me]) { const p = o.g.position, [x, y] = f(p.x, p.z); c.beginPath(); c.arc(x, y, o.me ? 8 : 5, 0, 7); c.fillStyle = o.me ? C.red : C.teal; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke(); }
   }
-
-  // ==================== AVION ====================
-  buildSky() {
-    const w = this.world = new RealWorld(this.stage, { fov: 60, fog: [260, 900], haze: '#cfe0ee', sun: [-0.45, 0.5, -0.62], shadowSize: 9, exposure: 0.92 }); w.sun.intensity = 3.2;
-    this.sea = sea(w, { haze: '#c3d8ea' });
-    this.p = V(0, 0, 0); this.v = V(); this.speed = 34; this.left = 32; this.ringN = 0; this.miss = 0; this.serie = 0; this.hitT = 0; this.rings = []; this.props = []; this.nextRing = -70; this.nextProp = 0; this.last = V(0, 0, 0);
-    // avion
-    const g = this.plane = biplane(w); w.add(g); this.prop = g.userData.prop; this.pilot = g.userData.pilot; this.pilotPose(0.016);
-    // nuages
-    const cl = []; for (let i = 0; i < (w.hi ? 34 : 18); i++) { const x = rnd(-330, 330), z = -rnd(120, 560), y = rnd(26, 95), s = rnd(16, 34); for (let k = 0; k < 4; k++) cl.push([x + rnd(-1, 1) * s, y + rnd(-0.2, 0.3) * s, z + rnd(-8, 8), s * rnd(0.6, 1.1)]); } cl.sort((a, b) => a[2] - b[2]); this.clouds = cloudBank(w, cl);
-    this.ringG = torus(1, 0.085, 56); this.ringMats = [['#e8590c', '#ff5a00'], ['#e0a411', '#ffb000']].map(([c, e]) => { const m = std({ color: c, roughness: 0.25, metalness: 0.35, emissive: e, emissiveIntensity: 0.55 }); m.userData.own = true; return m; }); this.spray = new Puff(w, 300);
-    while (this.nextRing > -340) this.addRing(); while (this.nextProp > -420) this.addProp();
-    this.skyMove(0.016, false);
-  }
-  addRing() {
-    const n = this.ringN2 = (this.ringN2 || 0) + 1, dif = Math.min(1, n / 45), step = 34 - dif * 5, lim = 9 + dif * 9;
-    const x = clamp(this.last.x + rnd(-lim, lim), -30, 30), y = clamp(this.last.y + rnd(-lim * 0.7, lim * 0.7), -14, 17), gold = n % 6 === 0, r = (gold ? 2.9 : 4.6 - dif * 1.3);
-    const m = new THREE.Group(), o = part(this.ringG, this.ringMats[gold ? 1 : 0], { parent: m, scale: r }); o.userData.shared = true; o.castShadow = false; m.position.set(x, y, this.nextRing); this.world.add(m); this.rings.push({ m, r, gold, x, y, z: this.nextRing }); this.last.set(x, y, 0); this.nextRing -= step;
-  }
-  pilotPose(dt) { const o = this.rig.out || { wheel: 0, pitch: 0 }, x = clamp(o.wheel || 0, -1, 1), y = clamp(o.pitch || 0, -1, 1); this.pilot.pose({ dt, hip: [0, 0.2, 0], tilt: [0.06, x * 0.1, x * 0.12], hands: [[-0.14 - x * 0.05, 0.42, 0.34], [0.14 - x * 0.05, 0.42, 0.34]], feet: [[-0.12, -0.2, 0.62], [0.12, -0.2, 0.62]], knees: [[-0.2, 1, 0.4], [0.2, 1, 0.4]], headTilt: [-y * 0.15, x * 0.35, x * 0.1] }); }
-  addProp() {
-    const z = this.nextProp; this.nextProp -= rnd(13, 24); const k = Math.random(), w = this.world; let g, r = 0, x = rnd(-34, 34), y = 0, danger = false;
-    if (k < 0.42) { const s = rnd(14, 34); x = (Math.random() < 0.5 ? -1 : 1) * rnd(34 + s, 190); g = island(w, s); y = -26; }
-    else if (k < 0.7 && z < -120) { const h = rnd(18, 40); r = 3.6; danger = true; g = seaStack(w, h); g.userData.top = h - 25; y = -26; }   // pilier de roche à éviter
-    else { x = (Math.random() < 0.5 ? -1 : 1) * rnd(24, 80); y = rnd(-8, 28); g = balloon(w); }
-    if (danger && this.rings.some(q => Math.abs(q.z - z) < 12 && Math.abs(q.x - x) < 11)) x = x > 0 ? -30 : 30;
-    g.position.set(x, y, z); this.world.add(g); this.props.push({ g, z, x, r, danger });
-  }
-  drop(g) { this.world.scene.remove(g); g.traverse(o => { if (!o.userData.shared) o.geometry?.dispose(); if (o.material?.userData?.own) o.material.dispose(); }); }
-  skyMove(dt, live) {
-    const o = this.rig.out || { wheel: 0, pitch: 0 }, end = this.phase === 'end', p = this.p; this.hitT = Math.max(0, this.hitT - dt);
-    const ix = live ? o.wheel : 0, iy = live ? o.pitch : end && !this.win ? -0.5 : 0; this.v.x = damp(this.v.x, ix * 25, 3.2, dt); this.v.y = damp(this.v.y, iy * 18, 3.2, dt);
-    p.x += this.v.x * dt; p.y += this.v.y * dt; if (Math.abs(p.x) > 36) { p.x = Math.sign(p.x) * 36; this.v.x = 0; } p.y = clamp(p.y, -23, 24);
-    if (live) { this.speed = damp(this.speed, (34 + Math.min(20, this.time * 0.14)) * (this.hitT > 0 ? 0.6 : 1), 1.2, dt); this.left -= dt; }
-    if (this.phase !== 'pick') p.z -= this.speed * dt * (this.phase === 'count' ? 0 : 1);
-    for (const r of this.rings) {
-       if (r.done || p.z > r.z) continue; r.done = true; if (!live) continue;
-      if (Math.hypot(p.x - r.x, p.y - r.y) < r.r + 0.9) {
-        this.ringN++; this.serie++; const pts = (r.gold ? 150 : 50) + Math.min(100, this.serie * 5); this.points(pts, r.m.position); this.left = Math.min(45, this.left + (r.gold ? 4 : Math.max(1.1, 2.2 - this.time * 0.008))); this.app.sound.star(); r.hit = 0.001; this.world.bits.burst(r.m.position, { n: 26, speed: 12, size: 0.07, g: 3, colors: ['#ffd24a', '#ffffff', '#ff9a3a'] }); if (r.gold) this.hype('wouh'); if (this.serie % 8 === 0) this.hype('ouais'); if (this.serie % 8 === 0) this.say(`${this.serie} anneaux d’affilée !`);
-      } else { this.serie = 0; this.miss++; this.word('Raté', { x: this.app.W / 2, y: this.app.H * 0.36 }, { color: '#fff', size: 0.05 }); }
-    }
-    for (const r of this.rings) if (r.hit) { r.hit += dt * 4; r.m.scale.setScalar(1 + r.hit * 0.8); r.m.visible = r.hit < 1.4; }
-    if (live && this.hitT <= 0) for (const q of this.props) if (q.danger && Math.abs(q.z - p.z) < 3.5 && Math.abs(q.x - p.x) < q.r + 1.6 && p.y < q.g.userData.top) { this.hitT = 1.4; this.left -= 5; this.serie = 0; this.v.x = Math.sign(p.x - q.x || 1) * 30; this.world.shake(0.8); this.sfx.boom(); this.hype('oh'); this.word('CRAC !', this.plane.position, { color: '#fff', burst: C.red, size: 0.1 }); this.word('–5 s', { x: this.app.W / 2, y: this.app.H * 0.2 }, { color: C.red }); break; }
-    if (p.y < -21 && live) { this.v.y = 14; for (let i = 0; i < 2; i++) this.spray.add(V(p.x + rnd(-1, 1), -25.6, p.z - 2), V(0, 5, -this.speed * 0.5), { size: 2.2, life: 0.9, spread: 2.4, a: 0.5, g: 7 }); }
-    this.rings = this.rings.filter(r => { if (r.z > p.z + 14) { this.drop(r.m); return false; } return true; }); this.props = this.props.filter(q => { if (q.z > p.z + 25) { this.drop(q.g); return false; } return true; });
-    while (this.nextRing > p.z - 340) this.addRing(); while (this.nextProp > p.z - 420) this.addProp();
-    if (live && this.left <= 0) this.over(this.ringN >= 25, this.ringN >= 25 ? 'Beau vol !' : 'Plus de carburant', `${this.ringN} anneaux traversés`);
-    else if (live && this.time > 170) { this.points(this.left * 20); this.over(true, 'Atterrissage parfait !', `${this.ringN} anneaux traversés`); }
-    const g = this.plane; g.position.copy(p); g.rotation.set(this.v.y * 0.022, -this.v.x * 0.012, -this.v.x * 0.034 + (this.hitT > 0.6 ? Math.sin(this.t * 40) * 0.15 : 0)); this.prop.rotation.z += dt * 38;
-    this.sea.position.set(p.x, -26, p.z - 300); this.sea.material.uniforms.time.value = this.t; shoalTime(this.t); this.clouds.position.z = p.z; this.clouds.position.x = p.x * 0.7; this.pilotPose(dt); this.spray.update(dt, this.app.H);
-    const cam = this.world.camera; cam.position.set(p.x * 0.86, p.y * 0.86 + 3, p.z + 12.5); cam.lookAt(p.x * 0.93, p.y * 0.93 + 0.8, p.z - 14); cam.rotateZ(-this.v.x * 0.006); cam.updateMatrixWorld(); this.world.sunAt(p);
-  }
-  skyHud(c, W, H, u) {
-    this.drawScore(c, W, u); this.drawTime(c, W, u, this.left); txt(c, 'carburant', W / 2, 16 + u * 1.75, u * 0.42, { body: true }); drawEmoji(c, '⭕', 16 + u * 2.3, 16 + u * 0.65, u * 0.85); txt(c, String(this.ringN), 16 + u * 3, 16 + u * 0.68, u, { align: 'left' }); if (this.serie > 2) txt(c, 'Série ' + this.serie, W - 24, 16 + u * 1.8, u * 0.6, { align: 'right', color: C.yellow });
-    // flèche vers le prochain anneau s'il est loin de l'axe
-    const r = this.rings.find(q => !q.done); if (r) { const s = this.pt(r.m.position), a = this.pt(this.plane.position), dx = s.x - a.x, dy = s.y - a.y, d = Math.hypot(dx, dy); if (d > H * 0.12) { c.save(); c.translate(a.x + dx / d * H * 0.17, a.y + dy / d * H * 0.17); c.rotate(Math.atan2(dy, dx)); c.beginPath(); c.moveTo(22, 0); c.lineTo(-12, -16); c.lineTo(-4, 0); c.lineTo(-12, 16); c.closePath(); c.fillStyle = C.yellow; c.lineWidth = 9; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore(); } }
-  }
 }
+Object.assign(DriveGame.prototype, Sky);

@@ -26,7 +26,11 @@ const BOTS = {
   drive(g, p, t, m) {
     let a = 0, up = 0;
     if (g.mode === 'car') { const q = g.at(g.me.dist + 14, 0), pad = !g.params.simple && g.pads.find(o => { const d = ((o.s - g.me.dist) % g.len + g.len) % g.len; return d < 45; }); a = cl((q.k * g.me.v * 0.62 + (((pad ? pad.d : 0) - g.me.d) * 0.1 - g.me.psi) * 2.4) / 1.25, -1, 1) * 0.75; if (g.params.simple) a = Math.abs(a) > 0.12 ? a * 0.75 + Math.sin(t * 1.7) * 0.12 : 0; }   // simple : joueur maladroit, sans turbos
-    else { const r = g.rings.find(o => !o.done); if (r) { a = cl((r.x - g.p.x - g.v.x * 0.25) * 0.22, -1, 1) * 0.75; up = cl((r.y - g.p.y - g.v.y * 0.25) * 0.22, -1, 1) * 0.15; } }
+    else {   // avion : les mains vont vers l'anneau, comme un joueur : en retard d'un quart de seconde et pas très précises
+      const r = g.rings.find(o => !o.done), lazy = g.params.simple ? 0.75 : 1; let x = 0, y = 0; if (r) { x = cl(r.x / 26, -1, 1) * lazy; const d = r.y - 2; y = cl(d > 0 ? d / 16 : d / 14, -1, 1) * lazy; }
+      m.x = (m.x || 0) + (x - (m.x || 0)) * 0.12; m.y = (m.y || 0) + (y - (m.y || 0)) * 0.12; const X = m.x * 0.34 + 0.02 * Math.sin(t * 2.1), Y = -0.33 - m.y * (m.y > 0 ? 0.36 : 0.215) + 0.02 * Math.sin(t * 1.7);
+      p.l = { el: [-0.2 + X / 2, Y / 2 - 0.25, -0.2], wr: [-0.14 + X, Y, -0.35] }; p.r = { el: [0.2 + X / 2, Y / 2 - 0.25, -0.2], wr: [0.14 + X, Y, -0.35] }; return;
+    }
     wheel(p, a, up);
   },
   rail(g, p, t, m) {
@@ -40,12 +44,17 @@ const BOTS = {
     const o = g.obj.filter(q => q.type !== 'back').sort((a, b) => (1 - a.k) * a.dur - (1 - b.k) * b.dur)[0]; let tx = app.W / 2, ty = app.H * 0.55, sw = 0; if (o && (1 - o.k) * o.dur < 0.5) { const q = g.pt(o.to); tx = q.x; ty = q.y; sw = Math.sin(t * 16) * 0.35; }
     const x = cl((tx - app.W / 2) / M, -0.6, 0.6), y = (ty - app.H * 0.62) / M + 0.28, s = x < 0 ? 'l' : 'r', q = s === 'l' ? -1 : 1; p.l = { el: [-0.3, -0.2, -0.1], wr: [-0.3, -0.4, -0.3] }; p.r = { el: [0.3, -0.2, -0.1], wr: [0.3, -0.4, -0.3] }; p[s] = { el: [x + sw * 0.4, y + 0.22, -0.1], wr: [x + sw * 0.7, y - 0.02, -0.3] }; void q;
   },
+  // cavalier : secoue les rênes, garde le chemin, lève les deux mains devant l'obstacle. params.simple : distrait et maladroit ; params.dort : ne fait rien
+  equi(g, p, t, m) {
+    const M = g.me.m, z = g.params.simple, lead = z ? 0.75 : 0.3; if (g.params.dort) return; if (!M.jump && M.wait < lead && M.asked == null && !(z && M.fence.i % 5 === 2) && t > (m.j || -9) + 1) m.j = t; const u = t - (m.j ?? -9), up = u < 0.16 ? u / 0.16 : u < 0.4 ? 1 : cl(1 - (u - 0.4) / 0.25, 0, 1);
+    const st = cl(-M.d * 0.5 + g.T.k(M.s + 6) * M.v * 0.35, -1, 1) * (z ? 0.6 : 1), sh = M.e < (z ? 0.6 : 0.97) ? 0.06 * Math.sin(t * 18) : 0, x = st * 0.2; for (const [k, s] of [['l', -1], ['r', 1]]) p[k] = { el: [s * 0.24, -0.22, -0.05], wr: [s * 0.16 + x, -0.15 + sh * (1 - up) - 0.55 * up, -0.3] };
+  },
   athle(g, p, t, m) {
     if (g.st !== 'run') return; const hz = g.params.hz || 4, s = Math.sin(t * hz * Math.PI); p.knee = [0.42 - 0.2 * Math.max(0, s), 0.42 - 0.2 * Math.max(0, -s)]; p.dy = -0.03 * Math.abs(s);
     const h = g.R.hur && g.hurdles[g.me.next * 6 + 2]; if (h && g.me.z - h.z < g.me.v * 0.42 + 0.5 && t > (m.j || 0) + 0.7) m.j = t; const u = t - (m.j ?? -9); if (u < 0.4) { p.dy = -0.24 * Math.sin(u / 0.4 * Math.PI); p.knee = [0.42, 0.42]; }
   },
   ski(g, p, t, m) {
-    const z = g.p.z, v = Math.max(8, g.sp), A = g.items.filter(o => !o.done && o.z < z - 0.5), ob = A.filter(o => ['tree', 'rock', 'man'].includes(o.type) && z - o.z < v * 1.1), st = A.find(o => (o.type === 'star' || o.type === 'gold') && z - o.z > v * 0.25) || A.find(o => o.type === 'ramp');
+    const z = g.p.z, v = Math.max(8, g.sp), A = g.items.filter(o => !o.done && o.z < z - 0.5), ob = A.filter(o => !['star', 'gold', 'log', 'arch', 'ramp'].includes(o.type) && z - o.z < v * 1.1), st = A.find(o => (o.type === 'star' || o.type === 'gold') && z - o.z > v * 0.25) || A.find(o => o.type === 'ramp');
     let best = 0, bs = 1e9; for (let x = -8; x <= 8; x += 0.8) { let c = Math.abs(x - (st ? st.x : 0)) * 0.5 + Math.abs(x - g.p.x) * 0.15; for (const o of ob) { const d = Math.abs(o.x - x); if (d < 2) c += (2 - d) * 12; } if (c < bs) { bs = c; best = x; } } p.lean = cl((best - g.p.x - g.vx * 0.15) * 0.14, -0.26, 0.26);
     const near = (k, s) => A.find(o => o.type === k && Math.abs(o.x - g.p.x) < (o.r || 2.5) && z - o.z < v * s); if (near('arch', 0.6)) p.dy = 0.32; if (near('log', 0.45) && t > (m.j || 0) + 0.8) m.j = t; const u = t - (m.j ?? -9); if (u < 0.4) p.dy = -0.24 * Math.sin(u / 0.4 * Math.PI); if (g.big) { p.l = { el: [-0.3, -0.75, 0], wr: [-0.25, -1.05, 0] }; p.r = { el: [0.3, -0.75, 0], wr: [0.25, -1.05, 0] }; }
   },
@@ -53,6 +62,7 @@ const BOTS = {
 // renvoie le résultat d'une partie complète ; idle : le joueur reste immobile
 export async function play(id, { params, idle = false, max = 420, until = null } = {}) {
   if (id === 'drive' && params?.mode === 'car' && !params.circuit) params = { ...params, circuit: 'france' };
+  if (id === 'ski' && !params?.piste) params = { ...params, piste: 'france' };
   const b = app.body, orig = b.update; for (const s of Object.values(app.scenes)) delete s.update;
   const dt = 1 / 60, m = {}; let now = performance.now(), n = 0, err = null; b.camOk = b.modelOk = true; b.pts = b.world = b.raw = null; b.mouse.last = -1e9; b.update = () => {};
   app.go(id, params); const g = app.scene; const upd = Object.getPrototypeOf(g).update; g.update = () => {}; g.countLen = 5;
@@ -67,16 +77,24 @@ export async function play(id, { params, idle = false, max = 420, until = null }
 const hand = (p, k, q) => { const x = (q.x - app.W / 2) / M, y = (q.y - app.H * 0.62) / M, s = k === 'l' ? -1 : 1; p[k] = { el: [(x + s * 0.18) / 2, (y - 0.5) / 2, -0.1], wr: [x, y, -0.3] }; };
 const KIDS = {
   balls(g, p, t, m) { const b = g.balls.find(o => (o.st === 'come' && o.k > 0.8) || o.st === 'float'); m.k = b ? Math.min(1, (m.k || 0) + 0.12) : 0; if (b && !b.low) hand(p, b.to.x < app.W / 2 ? 'l' : 'r', { x: b.to.x, y: b.to.y + (1 - m.k) * 160 }); if (b?.low) { m.f = true; const x = (b.to.x - app.W / 2) / M; p.foot = [x < 0 ? 27 : 28, x, (b.to.y - app.H * 0.62) / M]; } },
-  pets(g, p, t) { const P = g.pet; if (P?.st === 'stay' && P.top) hand(p, P.x < 0 ? 'l' : 'r', { x: P.top.x + Math.sin(t * 5) * 45, y: P.top.y + app.H * 0.17 }); },
+  pets(g, p, t, m) {
+    if (g.pick) { const b = g.pick.b[m.monde === 'safari' ? 1 : 0]; if (g.pick.t > 1.5) hand(p, m.monde === 'safari' ? 'r' : 'l', b); return; }
+    const P = g.pet; if (P?.st !== 'stay' || !P.top) return; const k = P.x < 0 ? 'l' : 'r', o = P.x < 0 ? 'r' : 'l', F = g.food, B = g.ball;
+    if (F) { const q = g.px(P.f.mouthAt(P.f.g.position.clone())), n = F.st === 'held' ? 1 : 0; m.f = n ? Math.min(1, (m.f || 0) + 0.03) : 0; const h = g.home(); hand(p, o, { x: h.x + (q.x - h.x) * m.f, y: h.y + (q.y - h.y) * m.f }); }
+    else if (B) { if (B.st === 'ready' && B.t > 1) { const q = g.px(B.p); hand(p, o, { x: q.x + Math.sin(t * 7) * 70, y: q.y }); } }
+    else if (g.shower) hand(p, k, { x: P.top.x, y: P.top.y + 20 });
+    else if (g.flies) { const f = g.flies.find(f => !f.out); if (f) hand(p, k, f); }
+    else hand(p, k, { x: P.top.x + Math.sin(t * 5) * 45, y: P.top.y + app.H * 0.17 });
+  },
 };
-export async function playKid(id, { mode = 'joue', secs = 130, until = null } = {}) {
-  const b = app.body, orig = b.update; b.update = () => {}; b.camOk = b.modelOk = true; b.pts = b.world = b.raw = null; b.mouse.last = -1e9; app.go(id);
-  const g = app.scene, U = Object.getPrototypeOf(g).update, m = {}; g.update = () => {}; let now = performance.now(), err = null, n = 0, fled = 0;
+export async function playKid(id, { mode = 'joue', secs = 160, until = null, monde = 'europe', params = {} } = {}) {
+  const b = app.body, orig = b.update; b.update = () => {}; b.camOk = b.modelOk = true; b.pts = b.world = b.raw = null; b.mouse.last = -1e9; app.go(id, params);
+  const g = app.scene, U = Object.getPrototypeOf(g).update, m = { monde }; g.update = () => {}; let now = performance.now(), err = null, n = 0, fled = 0;
   try { for (; n < secs * 60 && app.scene === g; n++) {
     now += 1000 / 60; b.now = now; b.W = app.W; b.H = app.H;
     if (n % 2 === 0) { const p = stand(); if (mode === 'joue') KIDS[id](g, p, n / 60, m); if (mode === 'saute' && g.pet?.st === 'stay' && g.pet.t > 1 && g.pet.t < 1.4) p.dy = -0.2; feed(b, p, 1 / 30); }
     b._computeHitters(); U.call(g, 1 / 60); app.fx.update(1 / 60); fled = g.fled || 0; if (until?.(g, n / 60)) break; if (n % 300 === 0) await new Promise(r => setTimeout(r));
   } } catch (e) { err = e.stack; }
   b.update = orig; if (!until) { delete g.update; b.camOk = b.modelOk = false; b.pts = null; }
-  return { id, mode, score: g.score, secs: Math.round(n / 60), fini: app.scene !== g, fled, animaux: g.n, err };
+  return { id, mode, score: g.score, secs: Math.round(n / 60), fini: app.scene !== g, fled, animaux: g.n, vus: g.seen, amis: g.friends, err };
 }

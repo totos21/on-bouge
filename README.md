@@ -8,7 +8,7 @@
 
 Il faut un ordinateur avec une webcam et un navigateur récent (Edge ou Chrome). Placez-vous à 2 ou 3 mètres, en entier dans l'image.
 
-- **16 jeux** : 7 pour les Petits, 9 pour les Grands
+- **17 jeux** : 7 pour les Petits, 10 pour les Grands
 - **Vie privée** : l'image de la caméra est analysée dans le navigateur, elle n'est jamais envoyée sur Internet
 - **En français**, avec des personnages qui parlent, des musiques et une foule qui encourage
 - **Sans compte, sans publicité**
@@ -35,8 +35,8 @@ Sur ces captures, une silhouette remplace l'image de la webcam : en vrai, l'enfa
 | **Le verger magique**<br>On tranche les fruits d'un grand geste du bras. Attention à la vieille chaussette : beurk ! | **La fête de la forêt**<br>On danse avec la musique, et on fait la statue quand elle s'arrête. |
 | ![La descente en skate](captures/skate.jpg) | ![Les ballons rigolos](captures/ballons.jpg) |
 | **La descente en skate**<br>Un pas de côté pour changer de voie, un saut pour les troncs, on se baisse sous les guirlandes. | **Les ballons rigolos**<br>On renvoie les ballons vers les cibles, avec les mains ou les pieds. |
-| ![Les bébés animaux](captures/animaux.jpg) | |
-| **Les bébés animaux**<br>Chaton, chiot, lapin, renardeau, panda ou poussin viennent se faire caresser. Un saut, et le petit timide s'enfuit. | |
+| ![Les bébés animaux d'Europe](captures/animaux.jpg) | ![Les bébés animaux du safari](captures/safari.jpg) |
+| **Les bébés animaux**<br>L'enfant choisit son monde en posant la main sur une image. En Europe, douze bébés animaux (chaton, faon, hérisson…) veulent un câlin, à manger, un bain ou jouer à la balle. À la fin, tout le monde pose pour la photo de famille. | **Le safari**<br>Dix bébés animaux de la savane (éléphanteau, girafon, zébreau, suricate…) avec leurs propres envies : un bain de boue, une douche, des mouches à chasser. Un invité surprise passe à chaque partie. |
 
 ## Les Grands : la salle d'arcade
 
@@ -51,11 +51,11 @@ Des jeux en 3D pour les ados et les adultes. La difficulté monte, on peut perdr
 | ![Fitness](captures/fitness.jpg) | ![Course](captures/course.jpg) |
 | **Fitness**<br>Squats, jumping jacks, montées de genoux et boxe : on imite le coach. | **Course**<br>Les deux mains sur un volant imaginaire, six circuits (France, Suisse, Égypte, Japon, États-Unis, Brésil) avec côtes, descentes et tremplins. |
 | ![Avion](captures/avion.jpg) | ![Tir sur rails](captures/tir.jpg) |
-| **Avion**<br>On incline les mains pour virer, on les lève pour monter. Chaque anneau redonne du carburant. | **Tir sur rails**<br>On vise bras tendu des robots et des drones, et on s'accroupit pour se mettre à l'abri. |
+| **Avion**<br>L'avion suit les mains : à gauche, à droite, en haut, en bas. On traverse les anneaux au-dessus des îles. | **Tir sur rails**<br>On vise bras tendu des robots et des drones, et on s'accroupit pour se mettre à l'abri. |
 | ![Épées de lumière](captures/epees.jpg) | ![Athlétisme](captures/athletisme.jpg) |
 | **Épées de lumière**<br>Une épée par main pour renvoyer les tirs et trancher les drones. | **Athlétisme**<br>On court sur place et on saute les haies : quatre courses contre cinq coureurs. |
-| ![Descente à ski](captures/ski.jpg) | |
-| **Descente à ski**<br>On se penche pour prendre les étoiles, on saute les troncs, on lève les bras sur les tremplins. | |
+| ![Descente à ski](captures/ski.jpg) | ![Équitation](captures/equitation.jpg) |
+| **Descente à ski**<br>On se penche pour prendre les étoiles, on saute les troncs, on lève les bras sur les tremplins. Cinq pistes : France, Japon sous la neige, Canada au coucher du soleil, Norvège sous les aurores boréales et Chili. | **Équitation**<br>En selle ! On secoue les rênes pour galoper, on écarte les mains pour freiner, on les lève pour sauter. Cinq chevaux et cinq parcours : Normandie, Camargue, Québec, Alpes et Far West. |
 
 ## Lancer le jeu sur son PC
 

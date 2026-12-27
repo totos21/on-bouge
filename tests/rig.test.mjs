@@ -93,3 +93,31 @@ test('saut : un seul évènement par saut, même en courant', () => {
   let r = ready(); let ev = run(r, 6, (p, k, t) => { hop(p, t, 1); hop(p, t, 2.5); hop(p, t, 4); }); assert.equal(ev.filter(e => e.t === 'jump').length, 3);
   r = ready(); ev = run(r, 6, (p, k, t) => { jog(p, t, 4); hop(p, t, 2); hop(p, t, 3.6); }); const j = ev.filter(e => e.t === 'jump'); assert.equal(j.length, 2); assert.ok(j[0].at < 2.3, 'retard ' + j[0].at);
 });
+// ---- avion : la main montre où aller ----
+const both = (x, y) => (p) => { p.l = { el: [-0.2 + x / 2, y / 2 - 0.25, -0.2], wr: [-0.14 + x, y, -0.35] }; p.r = { el: [0.2 + x / 2, y / 2 - 0.25, -0.2], wr: [0.14 + x, y, -0.35] }; };
+const pilot = (y = -0.35) => { const r = new Rig(); r.calibrating = true; run(r, 3, both(0, y)); r.calibrating = false; return r; };
+test('avion : il va là où sont les mains', () => {
+  const r = pilot(); assert.ok(r.fly.ok && Math.hypot(r.fly.x, r.fly.y) < 0.12, 'milieu');
+  run(r, 0.6, both(0.32, -0.35)); assert.ok(r.fly.x > 0.75 && Math.abs(r.fly.y) < 0.2, 'droite ' + r.fly.x); run(r, 0.7, both(-0.32, -0.35)); assert.ok(r.fly.x < -0.75, 'gauche ' + r.fly.x);
+  run(r, 0.7, both(0, -0.68)); assert.ok(r.fly.y > 0.75 && Math.abs(r.fly.x) < 0.2, 'haut ' + r.fly.y); run(r, 0.7, both(0, -0.14)); assert.ok(r.fly.y < -0.75, 'bas ' + r.fly.y);
+  run(r, 0.8, both(0, -0.35)); assert.ok(Math.hypot(r.fly.x, r.fly.y) < 0.15, 'retour au milieu');
+});
+test('avion : une seule main suffit, bras ballants = on plane droit', () => {
+  const one = (x, y) => (p) => { p.r = { el: [0.24 + x / 2, y / 2 - 0.25, -0.2], wr: [0.14 + x, y, -0.35] }; };
+  const r = pilot(); run(r, 0.7, one(0, -0.35)); assert.ok(r.fly.ok && r.fly.n === 1 && Math.abs(r.fly.x) < 0.2, 'milieu ' + r.fly.x); run(r, 0.7, one(0.32, -0.35)); assert.ok(r.fly.x > 0.7);
+  run(r, 3, () => {}); assert.ok(!r.fly.ok && Math.hypot(r.fly.x, r.fly.y) < 0.1, 'bras baissés ' + r.fly.x);
+});
+// ---- cheval ----
+const rein = (dx = 0, gap = 0.16, y = -0.15) => (p) => { for (const [k, s] of [['l', -1], ['r', 1]]) p[k] = { el: [s * 0.24, -0.22, -0.05], wr: [s * gap + dx, y, -0.3] }; };
+const shake = (hz, amp) => (p, k, t) => rein(0, 0.16, -0.15 + amp * Math.sin(t * hz * 6.283))(p);
+test('cheval : secouer les deux mains accélère, sans déclencher de saut', () => {
+  for (const [hz, amp] of [[2, 0.07], [3, 0.06], [4, 0.05]]) { const r = ready(), ev = run(r, 4, shake(hz, amp)); assert.ok(r.rein.shake > 0.35, `${hz} Hz : ${r.rein.shake}`); assert.equal(ev.filter(e => e.t === 'leap').length, 0, 'saut parasite'); assert.ok(r.rein.brake < 0.2); }
+});
+test('cheval : mains tranquilles = ni vitesse, ni frein, ni virage', () => { const r = ready(); run(r, 3, rein()); assert.ok(r.rein.ok && r.rein.shake < 0.08 && r.rein.brake < 0.05 && Math.abs(r.rein.steer) < 0.12, JSON.stringify(r.rein)); });
+test('cheval : écarter les mains freine', () => { const r = ready(); run(r, 1, shake(3, 0.06)); run(r, 0.6, rein(0, 0.42)); assert.ok(r.rein.brake > 0.8, 'frein ' + r.rein.brake); run(r, 0.6, rein()); assert.ok(r.rein.brake < 0.1); });
+test('cheval : déplacer les mains tourne', () => { const r = ready(); run(r, 0.7, rein(0.22)); assert.ok(r.rein.steer > 0.6, 'droite ' + r.rein.steer); run(r, 0.7, rein(-0.22)); assert.ok(r.rein.steer < -0.6, 'gauche ' + r.rein.steer); });
+test('cheval : lever les deux mains = un seul saut, même en secouant avant et après', () => {
+  const r = ready(), ev = run(r, 6, (p, k, t) => { const up = Math.max(pulse(t, 2, 0.2, 0.3, 0.3), pulse(t, 4, 0.2, 0.3, 0.3)); rein(0, 0.16, -0.15 + 0.06 * Math.sin(t * 18) * (1 - up) - 0.55 * up)(p); }).filter(e => e.t === 'leap');
+  assert.equal(ev.length, 2); assert.ok(ev[0].at > 2 && ev[0].at < 2.4, 'au bon moment ' + ev[0].at);
+});
+test('cheval : lever une seule main ne fait pas sauter', () => { const r = ready(), ev = run(r, 3, (p, k, t) => { rein()(p); p.r.wr[1] = -0.15 - 0.55 * pulse(t, 1, 0.2, 0.4, 0.3); }); assert.equal(ev.filter(e => e.t === 'leap').length, 0); });

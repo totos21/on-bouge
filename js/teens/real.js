@@ -23,7 +23,7 @@ const tiled = (u, v, f, n = 4) => { let s = 0, a = 0.5; for (let i = 0; i < n; i
 
 // ---------- ciel ----------
 const SKY = `
-  varying vec2 vUv; uniform vec3 sun; uniform float dusk;
+  varying vec2 vUv; uniform vec3 sun; uniform float dusk, night;
   float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
   float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 7; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
@@ -37,17 +37,24 @@ const SKY = `
       c = mix(c, vec3(0.98, 0.99, 1.02), k2 * smoothstep(0.02, 0.25, d.y)); c = mix(c, cc, k * 0.92 * smoothstep(0.0, 0.16, d.y));
     } else c = mix(vec3(0.82, 0.88, 0.96), vec3(0.6, 0.68, 0.8), min(1.0, -d.y * 2.0));
     if (dusk > 0.0) { float g = pow(s, 3.0); vec3 w = mix(vec3(1.5, 0.8, 0.52), vec3(0.62, 0.5, 0.8), smoothstep(0.02, 0.7, d.y - g * 0.12)); c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))), dusk * 0.45); c = mix(c, c * w, dusk) + vec3(1.0, 0.42, 0.12) * g * 0.55 * dusk * smoothstep(0.75, 0.0, d.y); }
-    c += vec3(1.0, 0.9, 0.72) * smoothstep(0.99955, 0.9998, s) * 9.0 + vec3(1.0, 0.88, 0.66) * pow(s, 700.0) * 1.6; gl_FragColor = vec4(c, 1.0);
+    if (night > 0.0) {   // nuit : étoiles, lune et aurores boréales
+      c = mix(vec3(0.05, 0.1, 0.2), vec3(0.006, 0.014, 0.05), pow(y, 0.4)); vec2 g = vec2(a, e) * 130.0, q = floor(g); float r = h(q), up = step(0.0, d.y);
+      c += vec3(0.85, 0.92, 1.0) * smoothstep(0.2, 0.0, length(fract(g) - 0.25 - 0.5 * vec2(h(q + 3.1), h(q + 7.7)))) * smoothstep(0.93, 1.0, r) * 1.6 * up;
+      for (int i = 0; i < 3; i++) { float k = float(i), b = 0.13 + k * 0.1 + 0.055 * sin(a * (2.6 + k) + k * 2.1) + 0.12 * (fbm(vec2(a * 2.6 + k * 7.0, k)) - 0.5), t = d.y - b;
+        float w = smoothstep(-0.012, 0.022, t) * exp(-max(t, 0.0) * (7.0 - k)) * (0.35 + 1.1 * fbm(vec2(a * 46.0 + k * 9.0, t * 1.6))) * smoothstep(0.3, 0.62, fbm(vec2(a * 1.7 + k * 5.0, 3.0 + k)));
+        c += mix(vec3(0.08, 1.0, 0.42), vec3(0.62, 0.2, 0.95), smoothstep(0.03, 0.3, t)) * w * (1.25 - k * 0.25) * up; }
+      c += vec3(0.95, 0.97, 1.0) * smoothstep(0.99965, 0.9998, s) * 2.2 + vec3(0.4, 0.5, 0.75) * pow(s, 500.0) * 0.5;
+    } else c += vec3(1.0, 0.9, 0.72) * smoothstep(0.99955, 0.9998, s) * 9.0 + vec3(1.0, 0.88, 0.66) * pow(s, 700.0) * 1.6; gl_FragColor = vec4(c, 1.0);
   }`;
 export class RealWorld extends World {
   // stage : le moteur (js/teens/engine.js) ; sun : direction du soleil
-  constructor(stage, { fov = 60, sun = [-0.78, 0.5, -0.3], haze = '#C4D6EC', fog = [60, 330], shadowSize = 20, exposure = 0.92, dusk = 0 } = {}) {
+  constructor(stage, { fov = 60, sun = [-0.78, 0.5, -0.3], haze = '#C4D6EC', fog = [60, 330], shadowSize = 20, exposure = 0.92, dusk = 0, night = 0 } = {}) {
     const dir = V(...sun).normalize(); super({ fov, sun: dir.clone().multiplyScalar(38).toArray(), shadowSize });
     this.real = true; this.exposure = exposure; this.dir = dir; const hi = this.hi = stage.hi, s = this.scene, r = stage.r; s.background.dispose(); s.background = null; s.fog = new THREE.Fog(haze, fog[0], fog[1]); this.camera.far = 2600;
-    s.children.filter(o => o.isHemisphereLight).forEach(o => { o.color.set('#9CC2FF'); o.groundColor.set('#DCE6F5'); o.intensity = 0.55; }); this.sun.color.set(dusk ? '#FFC08A' : '#FFE9C9'); if (dusk) s.children.filter(o => o.isHemisphereLight).forEach(o => { o.color.set('#a7b0e8'); o.groundColor.set('#c49a80'); o.intensity = 0.75; }); this.sun.intensity = 3.6; this.sun.shadow.mapSize.setScalar(hi ? 2048 : 1024); this.sun.shadow.camera.far = 90; this.sun.shadow.radius = 2.2;
+    s.children.filter(o => o.isHemisphereLight).forEach(o => { o.color.set('#9CC2FF'); o.groundColor.set('#DCE6F5'); o.intensity = 0.55; }); this.sun.color.set(dusk ? '#FFC08A' : '#FFE9C9'); if (dusk) s.children.filter(o => o.isHemisphereLight).forEach(o => { o.color.set('#a7b0e8'); o.groundColor.set('#c49a80'); o.intensity = 0.75; }); this.sun.intensity = 3.6; if (night) { s.children.filter(o => o.isHemisphereLight).forEach(o => { o.color.set('#7f9be0'); o.groundColor.set('#a9bdf0'); o.intensity = 0.8; }); this.sun.color.set('#c3d4ff'); this.sun.intensity = 1.5; } this.sun.shadow.mapSize.setScalar(hi ? 2048 : 1024); this.sun.shadow.camera.far = 90; this.sun.shadow.radius = 2.2;
     // le ciel est calculé une seule fois dans une image, qui sert aussi aux reflets
     const W = hi ? 4096 : 2048, t = this.skyT = new THREE.WebGLRenderTarget(W, W / 2, { type: THREE.HalfFloatType, depthBuffer: false }); t.texture.wrapS = THREE.RepeatWrapping; t.texture.mapping = THREE.EquirectangularReflectionMapping;
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { sun: { value: dir }, dusk: { value: dusk } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SKY })), qs = new THREE.Scene(); q.frustumCulled = false; qs.add(q);
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { sun: { value: dir }, dusk: { value: dusk }, night: { value: night } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SKY })), qs = new THREE.Scene(); q.frustumCulled = false; qs.add(q);
     const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping; r.setRenderTarget(t); r.render(qs, this.camera); r.setRenderTarget(null); const pm = new THREE.PMREMGenerator(r); this.envT = pm.fromEquirectangular(t.texture); pm.dispose(); r.toneMapping = tm; q.geometry.dispose(); q.material.dispose(); s.environment = this.envT.texture; s.environmentIntensity = 0.62;
     const dm = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: t.texture } }, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); }', fragmentShader: `varying vec3 vD; uniform sampler2D t; void main() { vec3 d = normalize(vD); gl_FragColor = vec4(texture2D(t, vec2(atan(d.z, d.x) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5)).rgb, 1.0);
       #include <tonemapping_fragment>
@@ -65,8 +72,9 @@ const piste = once(() => reliefTex(1024, (u, v) => {
   for (const t of TRACKS) for (const o of [0, t.w * 1.9]) { let d = Math.abs(fr(u - t.x - o - t.a * Math.sin(v * Math.PI * 2 * t.f + t.p) + 0.5) - 0.5); if (d < t.w) { const k = d / t.w; g = mix(g, k < 0.45 ? -0.05 : 0.11, k < 0.45 ? 0.92 : (1 - k) * 1.6); } } return g;
 }, (u, v, h) => 0.72 + h * 2.2, 3.2));
 // neige du sol : damée au milieu (rainures et traces de skis), poudreuse sur les bords, paillettes près de la caméra
-export function snowGround(half, hi = true) {   // hi = false : éclairage simplifié pour les puces intégrées
-  const m = hi ? std({ color: '#F4F8FF', roughness: 0.72 }) : new THREE.MeshLambertMaterial({ color: '#F4F8FF' }); m.userData.own = true;
+// lamps : distance entre deux lampadaires (pistes de nuit) ; amb : lumière ajoutée dans la version légère
+export function snowGround(half, hi = true, { lamps = 0, amb = [0.2, 0.29, 0.44] } = {}) {   // hi = false : éclairage simplifié pour les puces intégrées
+  const m = hi ? std({ color: '#F4F8FF', roughness: 0.72 }) : new THREE.MeshLambertMaterial({ color: '#F4F8FF' }); m.userData.own = true; m.customProgramCacheKey = () => `neige ${half} ${hi} ${lamps} ${amb}`;
   m.onBeforeCompile = (s) => {
     s.uniforms.tP = { value: powder() }; s.uniforms.tG = { value: piste() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vNw = normal;');
@@ -77,7 +85,7 @@ export function snowGround(half, hi = true) {   // hi = false : éclairage simpl
       vec2 sl = mix((g1.rg - 0.5) * 1.15 + (a1.rg - 0.5) * 0.25, (a1.rg - 0.5) * 0.55 + (a2.rg - 0.5) * 1.1, pw); diffuseColor.rgb *= mix(vec3(0.7, 0.8, 0.95), vec3(1.0), clamp(mix(g1.a * 1.1, a1.a * 0.5 + 0.58, pw), 0.0, 1.0));`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(normalize(vNw) + vec3(sl.x, 0.0, sl.y)), 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', `
-      { vec2 c = floor(vW.xz * 70.0); float r = hs(c), tw = sin(r * 6283.0 + dot(cameraPosition, vec3(3.1, 5.3, 2.7)) * 2.4); totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * step(0.965, hs(c + 17.0)) * smoothstep(0.5, 0.2, length(fract(vW.xz * 70.0) - 0.5)) * smoothstep(0.93, 1.0, tw) * smoothstep(20.0, 4.0, dist) * 1.6; ${hi ? '' : 'totalEmissiveRadiance += diffuseColor.rgb * vec3(0.2, 0.29, 0.44) * (0.75 + 0.25 * vNw.y);'} }`);
+      { vec2 c = floor(vW.xz * 70.0); float r = hs(c), tw = sin(r * 6283.0 + dot(cameraPosition, vec3(3.1, 5.3, 2.7)) * 2.4); totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * step(0.965, hs(c + 17.0)) * smoothstep(0.5, 0.2, length(fract(vW.xz * 70.0) - 0.5)) * smoothstep(0.93, 1.0, tw) * smoothstep(20.0, 4.0, dist) * 1.6; ${hi ? '' : 'totalEmissiveRadiance += diffuseColor.rgb * vec3(' + amb.map(v => v.toFixed(3)).join() + ') * (0.75 + 0.25 * vNw.y);'} ${lamps ? `float lz = mod(vW.z + ${(lamps / 2).toFixed(1)}, ${lamps.toFixed(1)}) - ${(lamps / 2).toFixed(1)}, lx = abs(vW.x) - 9.5; totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.4) * exp(-(lx * lx / 34.0 + lz * lz / 80.0)) * 0.95;` : ''} }`);
   }; return m;
 }
 export const snowMat = once(() => std({ color: '#F4F8FF', roughness: 0.7, normalMap: powder(), normalScale: new THREE.Vector2(0.45, 0.45) }));
@@ -114,9 +122,9 @@ export const mountains = once(() => {
     K.push(n.dot(sun), n.y + cl((y + 40) / 900), cl(step(430, 1300, r) * 0.42 + (1 - step(-135, -40, y)) * 0.95));
   }
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const q = j * (NA + 1) + i; I.push(q, q + 1, q + NA + 1, q + 1, q + NA + 2, q + NA + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); return [g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: powder() } }, vertexShader: 'attribute vec3 color; varying vec3 vK, vP; void main() { vK = color; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 vK, vP; uniform sampler2D t; void main() {
-      vec2 u = vec2(vP.x + vP.z * 0.6, vP.y * 1.3); vec4 a = texture2D(t, u / 170.0), b = texture2D(t, u.yx / 61.0 + 0.4); float l = clamp((vK.x + (a.r - 0.5) * 0.9 + (b.g - 0.5) * 0.7) * 1.3, 0.0, 1.0), s = smoothstep(0.48, 0.57, vK.y + (a.a - 0.8) * 0.9 + (b.a - 0.8) * 0.5);
-      vec3 snow = mix(vec3(0.27, 0.4, 0.68), vec3(1.05, 0.98, 0.9), l), rock = mix(vec3(0.05, 0.075, 0.14), vec3(0.3, 0.26, 0.235), l) * (0.55 + b.a * 0.6); gl_FragColor = vec4(mix(mix(rock, snow, s), vec3(0.56, 0.7, 0.92), vK.z), 1.0);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); return [g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: powder() }, haze: { value: new THREE.Color(0.56, 0.7, 0.92) }, lit: { value: new THREE.Color(1.05, 0.98, 0.9) }, dim: { value: new THREE.Color(0.27, 0.4, 0.68) }, roc: { value: new THREE.Color(0.3, 0.26, 0.235) }, level: { value: 0 } }, vertexShader: 'attribute vec3 color; varying vec3 vK, vP; void main() { vK = color; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 vK, vP; uniform sampler2D t; uniform vec3 haze, lit, dim, roc; uniform float level; void main() {
+      vec2 u = vec2(vP.x + vP.z * 0.6, vP.y * 1.3); vec4 a = texture2D(t, u / 170.0), b = texture2D(t, u.yx / 61.0 + 0.4); float l = clamp((vK.x + (a.r - 0.5) * 0.9 + (b.g - 0.5) * 0.7) * 1.3, 0.0, 1.0), s = smoothstep(0.48, 0.57, vK.y + level + (a.a - 0.8) * 0.9 + (b.a - 0.8) * 0.5);
+      vec3 snow = mix(dim, lit, l), rock = mix(dim * 0.19, roc, l) * (0.55 + b.a * 0.6); gl_FragColor = vec4(mix(mix(rock, snow, s), haze, vK.z), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` })];

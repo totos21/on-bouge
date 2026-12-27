@@ -66,7 +66,21 @@ Chaque jeu des Petits a sa musique, écrite dans `js/tunes.js` (`bpm` règle la 
 4. **La fête de la forêt** : danser avec la musique, faire la statue quand elle s'arrête.
 5. **La descente en skate** : Pistache roule sur un chemin. L'enfant fait un pas à gauche ou à droite pour changer de voie et attraper les étoiles, saute pour passer les troncs et se baisse sous les guirlandes. En cas de chute, c'est juste « Oups ! » et on repart.
 6. **Les ballons rigolos** : l'enfant se voit à l'écran, des ballons lui arrivent dessus. Il tape dedans avec les mains, ou les pieds pour ceux du bas, et ils repartent vers les cibles. Les étoiles dorées rapportent plus, le ballon arc-en-ciel touche toutes les cibles.
-7. **Les bébés animaux** : un chaton, un chiot, un lapin, un renardeau, un panda ou un poussin vient voir l'enfant, qui le caresse en bougeant doucement la main sur lui, son cœur se remplit, puis un autre arrive. Si l'enfant saute, il s'enfuit et un autre vient. S'il n'a pas de caresse, il laisse la place au bout d'un moment.
+7. **Les bébés animaux** : l'enfant choisit d'abord un monde en gardant la main sur une des deux grandes images. S'il ne choisit pas, le jeu choisit au bout de 30 secondes.
+   - **Europe** : chaton, chiot, lapin, renardeau, poussin, ourson, faon, agneau, porcelet, écureuil, caneton, hérisson.
+   - **Safari** : éléphanteau, lionceau, girafon, zébreau, bébé hippopotame, bébé rhinocéros, suricate, petit singe, bébé guépard, autruchon.
+   - Le panda ou le manchot passe une fois par partie, en invité surprise, dans les deux mondes.
+
+   Une bulle avec une image montre ce que veut l'animal, et une main montre le geste :
+   - **un câlin** (les deux mondes) : le caresser en bougeant doucement la main sur lui ;
+   - **à manger** (les deux mondes) : attraper la nourriture avec la main et la porter à sa bouche ;
+   - **un bain** (Europe) : frotter la boue avec les mains, la mousse apparaît, puis il s'ébroue ;
+   - **jouer** (Europe) : lui renvoyer la balle ;
+   - **un bain de boue** (safari) : étaler la boue sur l'éléphanteau, l'hippopotame ou le rhinocéros ;
+   - **une douche** (safari) : tenir la main au-dessus de l'animal, l'eau coule et enlève la poussière ;
+   - **les mouches** (safari) : approcher la main des mouches pour les faire partir.
+
+   Si l'enfant ne trouve pas, le jeu l'aide tout seul. S'il saute, l'animal s'enfuit et un autre vient. À la fin (environ 2 minutes), les animaux se rassemblent autour de l'enfant pour la photo de famille. Cette photo s'affiche quelques secondes et n'est jamais enregistrée.
 
 On ne perd jamais : chaque partie se termine par 3 étoiles et un autocollant sur la carte.
 
@@ -80,11 +94,12 @@ On peut perdre, la difficulté monte, et chaque joueur a ses records. En bas de 
 | **Bowling** | Un pas de côté pour se placer, bras en arrière, puis lancer vers l'avant. Finir le geste sur le côté donne de l'effet. |
 | **Fitness** | Imiter le coach : squats, jumping jacks, montées de genoux, boxe. Reculer pour que les genoux soient visibles. |
 | **Course** | Les deux mains sur un volant imaginaire. L'accélération est automatique, les flèches jaunes au sol donnent un turbo. Six circuits au choix : France (plat), Suisse (grande montée et ravin), Égypte (dunes et bosses), Japon (virages serrés), États-Unis (saut du canyon) et Brésil (plage et colline). On ralentit en montée, on accélère en descente, et les sauts rapportent des points. Il faut finir dans les 3 premiers. |
-| **Avion** | Incliner les mains pour tourner, les lever pour monter, les baisser pour descendre. Chaque anneau redonne du carburant. |
+| **Avion** | L'avion suit les mains : les déplacer à gauche, à droite, en haut ou en bas, et il y va. Une seule main suffit. Le rond jaune montre où il va. Chaque anneau redonne du carburant ; rater un anneau n'est pas grave. |
 | **Tir sur rails** | Viser avec le bras tendu, tirer d'un petit coup de poignet vers le haut, ou avec le bouton Bluetooth (voir plus bas). S'accroupir met à l'abri et recharge. |
 | **Épées de lumière** | Une épée par main. Renvoyer les tirs vers les drones, trancher ceux qui foncent. |
 | **Athlétisme** | Courir sur place : plus les pas sont rapides, plus on va vite. Sauter juste avant les haies (repère jaune au sol). Quatre courses contre cinq coureurs, il faut finir dans les 3 premiers du classement. Partir avant « Partez ! » fait perdre du temps. |
-| **Descente à ski** | Se pencher pour tourner et prendre les étoiles. Sauter les troncs, s'accroupir sous les arches et pour foncer, lever les bras pendant les grands sauts. Quatre chutes et c'est fini. |
+| **Descente à ski** | Se pencher pour tourner et prendre les étoiles. Sauter les troncs, s'accroupir sous les arches et pour foncer, lever les bras pendant les grands sauts. Quatre chutes et c'est fini. Cinq pistes au choix, chacune avec son record : France (large, pour commencer), Japon (il neige, portiques rouges), Canada (coucher du soleil, beaucoup de troncs), Norvège (de nuit, slaloms entre les lampadaires) et Chili (la plus rapide, grands sauts). |
+| **Équitation** | Choisir un cheval (vitesse, saut et virages différents), puis un parcours : Normandie (facile), Camargue (rapide), Québec (virages), Alpes (montées et descentes) ou Far West (gros obstacles). Tenir des rênes imaginaires devant soi. Secouer les deux mains : le cheval accélère. Les écarter : il freine. Les déplacer à gauche ou à droite : il tourne. Les lever toutes les deux quand le rond devient vert : il saute. Deux tours contre quatre cavaliers, il faut finir dans les 3 premiers. |
 
 Tous les jeux des Grands ont un décor semi-réaliste et de vrais personnages. L'affichage s'adapte à la carte graphique : version allégée sur une puce Intel, plus de détails et des ombres plus fines sur une carte NVIDIA. Pour qu'Edge utilise la carte NVIDIA : Paramètres Windows > Système > Écran > Graphismes > Microsoft Edge > Options > Performances élevées, puis redémarrer Edge.
 
@@ -94,7 +109,7 @@ Les personnages (`assets3d/gens`) viennent de MakeHuman et les matières photogr
 
 Pendant le décompte, tenez-vous droit face à l'écran : le jeu mesure votre position de départ.
 
-Sans caméra, on peut essayer au clavier et à la souris : flèches (se pencher, tourner, se baisser, se protéger), F et J (coups de poing), clic (tirer, lancer, frapper), Espace (tirer, sauter, un mouvement de fitness), ← et → l'une après l'autre (courir).
+Sans caméra, on peut essayer au clavier et à la souris : flèches (se pencher, tourner, se baisser, se protéger), F et J (coups de poing), clic (tirer, lancer, frapper), Espace (tirer, sauter, un mouvement de fitness), ← et → l'une après l'autre (courir). À cheval : ↑ pour accélérer, ↓ pour freiner, Espace pour sauter.
 
 **Un geste passe mal ou part tout seul ?** Les seuils sont regroupés au début de `js/teens/rig.js` (bloc `TUNE`) : par exemple `flick` pour le tir et `punchAngVel` pour les coups de poing, `runFull` pour la vitesse de course et `jumpOn` pour les sauts. Plus le nombre est petit, plus le geste est facile à déclencher.
 

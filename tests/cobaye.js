@@ -77,3 +77,15 @@ export async function live(gens, { secs = 10, each, onframe, free = false, ...o 
   await new Promise(r => { const q = setInterval(() => { if (free !== null) b.suivi.free = typeof free === 'function' ? free(T()) : free; b.update(performance.now(), 0.016, 1280, 720); onframe?.(T(), b); if (b.frame !== f) { f = b.frame; each?.(T(), b); } if (T() > secs) { clearInterval(q); r(); } }, 12); });
   clearInterval(tick); stream.getTracks().forEach(t => t.stop()); b.camOk = false; b.video.srcObject = null; const shot = k.c.toDataURL('image/jpeg', 0.8); k.r.dispose(); return shot;
 }
+// ---------- cavalier et pilote filmés ---------- renvoie, seconde par seconde, ce que lit js/teens/rig.js
+const lerp3 = (L, t) => { let i = 0; while (i < L.length - 2 && t > L[i + 1][0]) i++; const [a, p] = L[i], [b, q] = L[i + 1], k = Math.max(0, Math.min(1, (t - a) / (b - a))); return mix(p, q, k * k * (3 - 2 * k)); };
+export const GESTES = {
+  // [temps, écart des mains, hauteur, décalage vers la droite du joueur, secousse]
+  cheval: { secs: 17, k: [[0, [0.13, 1.12, 0, 0]], [3, [0.13, 1.12, 0, 0]], [3.2, [0.13, 1.12, 0, 1]], [6, [0.13, 1.12, 0, 1]], [6.2, [0.13, 1.12, 0, 0]], [8, [0.13, 1.12, 0, 0]], [8.3, [0.24, 1.86, 0, 0]], [8.7, [0.24, 1.86, 0, 0]], [9, [0.13, 1.12, 0, 0]], [10, [0.13, 1.12, 0, 0]], [10.3, [0.5, 1.12, 0, 0]], [12, [0.5, 1.12, 0, 0]], [12.3, [0.13, 1.12, 0, 0]], [13, [0.13, 1.12, 0.22, 0]], [14.6, [0.13, 1.12, 0.22, 0]], [15, [0.13, 1.12, -0.22, 0]], [17, [0.13, 1.12, -0.22, 0]]] },
+  avion: { secs: 12, k: [[0, [0.12, 1.3, 0, 0]], [2.5, [0.12, 1.3, 0, 0]], [3, [0.12, 1.65, 0, 0]], [4.5, [0.12, 1.65, 0, 0]], [5, [0.12, 0.98, 0, 0]], [6.5, [0.12, 0.98, 0, 0]], [7, [0.12, 1.3, 0.3, 0]], [8.5, [0.12, 1.3, 0.3, 0]], [9, [0.12, 1.3, -0.3, 0]], [10.5, [0.12, 1.3, -0.3, 0]], [11, [0.12, 1.3, 0, 0]], [12, [0.12, 1.3, 0, 0]]] },
+};
+export async function gestes(nom, o = {}) {
+  const G = GESTES[nom], { Rig } = await import('/js/teens/rig.js'), app = window.app, r = new Rig(), out = []; let last = 0, acc = null, step = 0.5; const p = (t) => { const [w, y, x, s] = lerp3(G.k, t), h = y + s * 0.06 * Math.sin(t * 2 * Math.PI * (o.hz || 2.8)); return { hip: [0, 0.9, 0], tilt: [0.05, 0, 0], hands: [[-w - x, h, 0.36], [w - x, h, 0.36]], elbows: [[-0.6, -1, -0.2], [0.6, -1, -0.2]], feet: [[-0.15, 0.05, 0], [0.15, 0.05, 0]] }; };
+  await live([{ who: 'leo', at: [0, 0], pose: p }], { secs: G.secs, free: null, ...o, onframe: (t, b) => { const dt = Math.min(0.05, t - last); if (dt < 0.012) return; last = t; r.update(dt, b, 1280, 720); const q = nom === 'cheval' ? { s: r.out.rein.shake, b: r.out.rein.brake, d: r.out.rein.steer } : { x: r.out.fly.x, y: r.out.fly.y }; const i = Math.floor(t / step); if (acc?.i !== i) { if (acc) out.push(acc); acc = { i, t: i * step, n: 0, L: 0 }; } acc.n++; if (r.ev.leap) acc.L++; for (const k in q) acc[k] = (acc[k] || 0) + q[k]; } });
+  return out.map(a => { const R = [a.t]; for (const k of nom === 'cheval' ? ['s', 'b', 'd'] : ['x', 'y']) R.push(k + (a[k] / a.n).toFixed(2)); if (a.L) R.push('SAUT x' + a.L); return R.join(' '); });
+}

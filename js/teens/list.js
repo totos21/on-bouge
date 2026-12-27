@@ -6,7 +6,8 @@ export const TEEN_GAMES = [
   { id: 'rail', title: 'Tir sur rails', color: '#12C2B0', how: [['👉', 'Vise avec le bras tendu'], ['💥', 'Coup de poignet vers le haut, ou bouton, pour tirer'], ['⬇️', 'Accroupis-toi : à l’abri, et ça recharge']] },
   { id: 'saber', title: 'Épées de lumière', color: '#8B4DFF', how: [['⚔️', 'Une épée dans chaque main'], ['🔵', 'Frappe les tirs pour les renvoyer'], ['✂️', 'Tranche les drones qui foncent']] },
   { id: 'athle', title: 'Athlétisme', color: '#FF8A1F', how: [['🏃', 'Cours sur place : plus tes pas sont rapides, plus tu vas vite'], ['🚧', 'Saute juste avant les haies'], ['🔫', 'Attends « Partez ! » pour démarrer']] },
-  { id: 'ski', title: 'Descente à ski', color: '#3AA0FF', how: [['↔️', 'Penche-toi pour tourner et prendre les étoiles'], ['⬆️', 'Saute les troncs, lève les bras sur les tremplins'], ['⬇️', 'Accroupis-toi pour passer dessous et foncer']] },
+  { id: 'ski', title: 'Descente à ski', color: '#3AA0FF', how: [['↔️', 'Penche-toi pour tourner et prendre les étoiles'], ['⬆️', 'Saute les troncs, lève les bras sur les tremplins'], ['⬇️', 'Accroupis-toi pour passer dessous et foncer']], records: [['ski', 'France'], ['ski-japon', 'Japon'], ['ski-canada', 'Canada'], ['ski-norvege', 'Norvège'], ['ski-chili', 'Chili']] },
+  { id: 'equi', title: 'Équitation', color: '#6FAE3C', how: [['🐎', 'Secoue les deux mains : ton cheval accélère'], ['🙌', 'Devant un obstacle, lève les deux mains pour sauter'], ['↔️', 'Mains à droite ou à gauche pour tourner, écarte-les pour freiner']], records: [['equi-normandie', 'Normandie'], ['equi-camargue', 'Camargue'], ['equi-quebec', 'Québec'], ['equi-alpes', 'Alpes'], ['equi-farwest', 'Far West']] },
 ];
 export const teenGame = (id) => TEEN_GAMES.find(g => g.id === id);
 

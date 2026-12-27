@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Animaux (essai)</title><style>body{margin:0;background:#8fae7a}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
 <script type="module">
-import { THREE } from '../js/teens/engine.js'; import { Furry, SPECIES } from '../js/kids/furry.js';
+import { THREE } from '../js/teens/engine.js'; import { Furry, SPECIES } from '../js/kids/furry.js'; import '../js/kids/savane.js';
 const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }), s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, .05, 50); r.setSize(innerWidth, innerHeight, false);
 s.add(new THREE.HemisphereLight('#fff', '#998', 2)); const su = new THREE.DirectionalLight('#fff4dd', 2.3); su.position.set(-2, 4, 4); s.add(su); const q = new URLSearchParams(location.search), only = q.get('a'), ids = only ? only.split(',') : Object.keys(SPECIES);
 const t0 = performance.now(); window.A = ids.map((id, i) => { const f = new Furry(id); const k = ids.length > 3 ? 3 : ids.length; f.g.position.set((i % k - (k - 1) / 2) * .62, -Math.floor(i / k) * .62, 0); f.g.rotation.y = +(q.get('r') || .45); s.add(f.g); return f; }); window.ms = performance.now() - t0;

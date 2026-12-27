@@ -11,6 +11,10 @@ export const TUNE = {
   leanFull: 0.75, tiltFull: 0.5, crouchFull: 0.85,
   flick: 1.0, flickAll: 1.9, flickCool: 0.28, aimX: 1.25, aimY: 0.95, aimLag: 0.13, buttonHold: 30,
   swingVel: 1.0, swingRise: 2.6, wheelFull: 0.75, pitchFull: 0.42, pitchDead: 0.12,
+  // avion : la main (ou la moyenne des deux) montre où aller ; trajets complets, en largeurs d'épaules
+  flyX: 0.95, flyUp: 1.0, flyDown: 0.6, flyOne: 0.4,
+  // cheval : écart des mains qui commence à freiner et qui freine à fond, trajet pour tourner, secousses, mains levées pour sauter
+  reinOpen: 1.5, reinWide: 2.15, reinTurn: 0.65, reinShake: 0.055, shakeFrom: 0.45, shakeFull: 2.2, leapAt: -0.28, leapArm: 0.12,
   stepLeg: 0.12, stepArm: 0.16, runFull: 3.6, jumpOn: 0.6, jumpOff: 0.25,
 };
 const angleAt = (a, b, c) => {
@@ -25,12 +29,13 @@ export class Rig {
   reset() {
     this.t = 0; this.present = false; this.S = 0; this.baseX = null; this.baseY = null; this.neutralY = 0.45;
     this.lean = 0; this.crouch = 0; this.jump = 0; this.guard = false; this.h = { l: mkHand(), r: mkHand() };
+    this.fly = { x: 0, y: 0, ok: false, n: 0 }; this.flyY = 0.45; this.flyK = { x: 0, y: 0 }; this.rein = { ok: false, steer: 0, shake: 0, brake: 0, gap: 0, e: 0, rev: [-9, -9], y: [0, 0], was: false }; this.leapArmed = false;
     this.wheel = 0; this.wheelOk = false; this.pitch = 0; this.legs = false; this.kneeUp = { l: false, r: false }; this.kneeH = { l: 0, r: 0 };
     this.armsUp = false; this.armsDown = true; this.feetWide = 1; this.motion = 0;
     this.aim = { x: 0, y: 0, side: null, ok: false }; this.aimHist = []; this.fireCool = 0; this.flickArmed = true; this.swingCool = 0;
     this.calibrating = false; this.queue = []; this.mouseMode = false;
-    this.ev = { punch: [], fire: null, swing: null, tap: false, trigger: false, jump: null, step: null };
-    this.runT = 0; this.run = 0; this.cad = 0; this.stepAt = -9; this.stepSide = 0; this.stepBy = ''; this.legAt = -9; this.osc = { leg: { m: null, s: 0, beat: 0 }, arm: { m: null, s: 0, beat: 0 }, elb: { m: null, s: 0, beat: 0 } }; this.jumpArmed = true;
+    this.ev = { punch: [], fire: null, swing: null, tap: false, trigger: false, jump: null, step: null, leap: null };
+    this.runT = 0; this.run = 0; this.cad = 0; this.stepAt = -9; this.stepSide = 0; this.stepBy = ''; this.legAt = -9; this.osc = { leg: { m: null, s: 0, beat: 0 }, arm: { m: null, s: 0, beat: 0 }, elb: { m: null, s: 0, beat: 0 }, rl: { m: null, s: 0, beat: 0 }, rr: { m: null, s: 0, beat: 0 } }; this.jumpArmed = true;
   }
   // un pas de course (sur place) : le rythme des pas donne la vitesse, l'amplitude un petit bonus
   stepped(side, amp = 0.8) {
@@ -157,6 +162,8 @@ export class Rig {
       this.pitch += (clamp(Math.sign(up) * a2, -1, 1) - this.pitch) * Math.min(1, dt * 10);   // mains hautes = +1 = monter
     } else { this.wheel *= Math.exp(-dt * 3); this.pitch *= Math.exp(-dt * 3); }
 
+    this.pointing(dt); this.reins(raw?.pts || pts, mid, S, dt);
+
     // ---- visée : le bras levé le plus haut ----
     const up = k => this.h[k].ok && this.h[k].y < 0.95;
     let side = this.aim.side;
@@ -199,6 +206,27 @@ export class Rig {
     this.t += dt;
   }
 
+  // avion : il va là où sont les mains. Une seule main levée suffit. Le milieu se règle pendant le décompte.
+  pointing(dt) {
+    const f = this.fly, H = ['l', 'r'].filter(k => this.h[k].ok && this.h[k].y < 1.35); f.n = H.length; f.ok = H.length > 0;
+    if (!f.ok) { f.x *= Math.exp(-dt * 1.5); f.y *= Math.exp(-dt * 1.5); return; }
+    let x = 0, y = 0; for (const k of H) { x += this.h[k].x / H.length; y += this.h[k].y / H.length; } if (H.length === 1) x -= (H[0] === 'r' ? 1 : -1) * TUNE.flyOne;
+    if (this.calibrating) this.flyY += (clamp(y, 0.1, 0.8) - this.flyY) * Math.min(1, dt * 3);
+    const u = this.flyY - y, tx = clamp(x / TUNE.flyX, -1, 1), ty = clamp(u / (u > 0 ? TUNE.flyUp : TUNE.flyDown), -1, 1), a = Math.min(1, dt * (7 + 22 * Math.hypot(tx - f.x, ty - f.y))); f.x += (tx - f.x) * a; f.y += (ty - f.y) * a;
+  }
+  // cheval : les deux mains tiennent les rênes. Secouer = accélérer, écarter = freiner, déplacer les mains (ou se pencher) = tourner, lever les deux mains = sauter
+  reins(R, mid, S, dt) {
+    const q = this.rein, { l, r } = this.h; q.ok = l.ok && r.ok && l.y < 1.4 && r.y < 1.4; if (!q.ok) { q.shake *= Math.exp(-dt * 5); q.brake *= Math.exp(-dt * 6); q.steer *= Math.exp(-dt * 3); q.was = false; this.osc.rl.m = this.osc.rr.m = null; return; }
+    const y = L.wr.map(i => (R[i].y - mid.y) / S), v = q.was ? Math.min(...y.map((a, i) => Math.min(6, Math.abs(a - q.y[i]) / dt))) : 0, vy = q.was ? (y[0] + y[1] - q.y[0] - q.y[1]) / 2 / dt : 0; q.y = y; q.was = true;
+    // une secousse, c'est un va-et-vient des deux mains ; un geste isolé ne compte pas
+    [this.osc.rl, this.osc.rr].forEach((o, i) => { if (this.swing(o, y[i], TUNE.reinShake, dt)) q.rev[i] = this.t; }); q.e += (v - q.e) * Math.min(1, dt * 5); const on = q.rev.every(t => this.t - t < 0.5) && Math.min(this.osc.rl.beat, this.osc.rr.beat) >= 1;
+    q.shake += ((on ? clamp((q.e - TUNE.shakeFrom) / (TUNE.shakeFull - TUNE.shakeFrom), 0.25, 1) : 0) - q.shake) * Math.min(1, dt * (on ? 9 : 5));
+    q.gap = Math.abs(r.x - l.x); q.brake += (clamp((q.gap - TUNE.reinOpen) / (TUNE.reinWide - TUNE.reinOpen), 0, 1) - q.brake) * Math.min(1, dt * 9);
+    const x = (l.x + r.x) / 2 / TUNE.reinTurn + this.lean * 0.7, a = Math.max(0, Math.abs(x) - 0.16) / 0.84; q.steer += (clamp(Math.sign(x) * a, -1, 1) - q.steer) * Math.min(1, dt * 8);
+    // saut : on anticipe un peu la montée des mains, pour rattraper le retard de la caméra
+    const m = (y[0] + y[1]) / 2 + Math.min(0, vy) * 0.05; if (this.leapArmed && m < TUNE.leapAt && Math.max(...y) < 0.05 && !this.calibrating) { this.leapArmed = false; this.queue.push({ t: 'leap' }); } else if (m > TUNE.leapArm) this.leapArmed = true;
+  }
+
   // ---- à chaque image du jeu ---- (body : js/pose.js ; W,H : taille de l'écran)
   update(dt, body, W, H) {
     if (body.who !== this._who) { this._who = body.who; this.present = false; this.baseX = null; }      // un autre joueur a pris la place : on refait les repères
@@ -208,22 +236,27 @@ export class Rig {
     const mouseOn = body.mouse.last > 0 && (!this.present || body.now - body.mouse.last < 1200);
     this.mouseMode = !this.present; this.mouse = mouseOn ? { x: clamp(body.mouse.x / W, 0, 1) * 2 - 1, y: clamp(body.mouse.y / H, 0, 1) * 2 - 1 } : null;
     this.trig = Math.max(0, this.trig - dt);
-    this.ev = { punch: [], fire: null, swing: null, tap: false, trigger: false, jump: null, step: null };
+    this.ev = { punch: [], fire: null, swing: null, tap: false, trigger: false, jump: null, step: null, leap: null };
     for (const q of this.queue) { if (q.t === 'punch') this.ev.punch.push(q); else this.ev[q.t] = q; }
     this.queue = [];
     // clavier et souris : secours sans caméra, ou pour essayer
     const K = this.keys, axis = (a, b) => (K.has(b) ? 1 : 0) - (K.has(a) ? 1 : 0);
     const ax = axis('ArrowLeft', 'ArrowRight'), ay = axis('ArrowDown', 'ArrowUp');
     const o = this.out = { lean: this.lean, crouch: this.crouch, guard: this.guard, wheel: this.wheel, pitch: this.pitch };
-    if (!this.present) { o.lean = o.crouch = o.wheel = o.pitch = 0; o.guard = false; }
+    o.fly = { ...this.fly }; o.rein = { ok: this.rein.ok, steer: this.rein.steer, shake: this.rein.shake, brake: this.rein.brake };
+    if (!this.present) { o.lean = o.crouch = o.wheel = o.pitch = 0; o.guard = false; o.fly = { x: 0, y: 0, ok: false, n: 0 }; o.rein = { ok: false, steer: 0, shake: 0, brake: 0 }; }
     if (ax) { o.lean = ax; o.wheel = ax * 0.8; }
     if (ay) { o.pitch = ay; if (ay < 0) o.crouch = 1; else o.guard = true; }
     if (!this.present && this.mouse && !ax && !ay) { o.wheel = clamp(this.mouse.x * 1.4, -1, 1); o.pitch = clamp(-this.mouse.y * 1.5, -1, 1); }
+    // clavier de l'avion : les flèches déplacent la cible ; du cheval : haut = secouer, bas = freiner
+    const F = this.flyK; if (ax || ay) { F.x = clamp(F.x + ax * dt * 1.5, -1, 1); F.y = clamp(F.y + ay * dt * 1.5, -1, 1); F.on = true; } else if (this.present) F.on = false;
+    if (F.on) o.fly = { x: F.x, y: F.y, ok: true, n: 2 }; else if (!this.present && this.mouse) { o.fly = { x: clamp(this.mouse.x * 1.25, -1, 1), y: clamp(-this.mouse.y * 1.25, -1, 1), ok: true, n: 1 }; F.x = o.fly.x; F.y = o.fly.y; }
+    if (ax) o.rein.steer = ax * 0.8; if (ay > 0) o.rein.shake = 1; if (ay < 0) o.rein.brake = 1; if (!this.present && this.mouse && !ax && !ay) { o.rein.steer = clamp(this.mouse.x * 1.3, -1, 1); o.rein.shake = clamp(-this.mouse.y * 1.6, 0, 1); o.rein.brake = clamp((this.mouse.y - 0.4) * 2, 0, 1); }
     this.aimNow = this.present && this.aim.ok ? { x: this.aim.x, y: this.aim.y } : this.mouse ? { ...this.mouse } : null;
   }
   click(x, y, W, H) {
     const mx = x / W * 2 - 1, my = y / H * 2 - 1;
-    this.queue.push({ t: 'punch', side: mx < 0 ? 'l' : 'r', power: 0.8 }, { t: 'fire', x: mx, y: my }, { t: 'swing', side: 'r', power: 0.75, dir: 0, spin: 0, mouse: true }, { t: 'tap' }, { t: 'jump', mouse: true });
+    this.queue.push({ t: 'punch', side: mx < 0 ? 'l' : 'r', power: 0.8 }, { t: 'fire', x: mx, y: my }, { t: 'swing', side: 'r', power: 0.75, dir: 0, spin: 0, mouse: true }, { t: 'tap' }, { t: 'jump', mouse: true }, { t: 'leap', mouse: true });
     this.stepped(mx < 0 ? -1 : 1);
   }
   key(e) {
@@ -232,6 +265,7 @@ export class Rig {
     if (e.key === 'f' || e.key === 'F' || e.key === 'ArrowLeft') this.stepped(-1);
     if (e.key === 'j' || e.key === 'J' || e.key === 'ArrowRight') this.stepped(1);
     if (e.key === ' ' || e.key === 'ArrowUp') this.queue.push({ t: 'jump' });
+    if (e.key === ' ') this.queue.push({ t: 'leap' });
     // Espace, ou le bouton Bluetooth (bouton-tir/bouton-tir.ino) qui envoie F13
     if (e.key === ' ' || e.key === 'F13') { this.trig = TUNE.buttonHold; this.queue.push({ t: 'tap' }, { t: 'trigger' }); }
   }

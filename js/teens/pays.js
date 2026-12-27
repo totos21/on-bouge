@@ -43,33 +43,49 @@ export const PAYS = {
 };
 
 // ---- sol ---- photos mélangées selon les poids gardés dans la couleur des sommets : herbe, roche, neige, sur fond de terre ou de sable
-function groundMat(hi, p) {
-  const o = { map: pbrTex('coast_sand_01', 'd', 1), vertexColors: true }, m = hi ? std({ ...o, roughness: 0.95 }) : new THREE.MeshLambertMaterial(o), D = { ...(p.g ? { HERBE: 1 } : {}), ...(p.strata ? { STRATES: 1 } : {}) }; m.userData.own = false; m.defines = { ...(m.defines || {}), ...D };
+export function groundMat(hi, p, ruban = false) {      // ruban : le chemin de terre lui-même (pas de rochers)
+  const o = { map: pbrTex('coast_sand_01', 'd', 1), vertexColors: true }, m = hi ? std({ ...o, roughness: 0.95 }) : new THREE.MeshLambertMaterial(o), D = { ...(p.g ? { HERBE: 1 } : {}), ...(p.strata ? { STRATES: 1 } : {}), ...(p.piste ? { PISTE: 1 } : {}), ...(ruban ? { RUBAN: 1 } : {}) }; m.userData.own = false; m.defines = { ...(m.defines || {}), ...D };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tP: { value: powder() }, tG: { value: pbrTex('leafy_grass', 'd', 1) }, tR: { value: pbrTex('cliff_side', 'd', 1) }, cS: { value: bright(p.s, 1.75) }, cG: { value: bright(p.g || '#ffffff', 1.35) }, cR: { value: bright(p.r, 2.1) } });
+    Object.assign(s.uniforms, { tP: { value: powder() }, tG: { value: pbrTex('leafy_grass', 'd', 1) }, tR: { value: pbrTex('cliff_side', 'd', 1) }, cS: { value: bright(p.s, p.piste ? 2.4 : 1.75) }, cG: { value: bright(p.g || '#ffffff', 1.35) }, cR: { value: bright(p.r, 2.1) }, cP: { value: bright(p.piste || '#ffffff', 2.5) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D tP, tG, tR; uniform vec3 cS, cG, cR;').replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D tP, tG, tR; uniform vec3 cS, cG, cR, cP;').replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
       float far = smoothstep(12.0, 90.0, length(vW - cameraPosition)); vec4 P1 = texture2D(tP, vW.xz / 190.0), P2 = texture2D(tP, vW.zx / 41.0 + 0.2); float tache = clamp((P1.a - 0.6) * 2.2 + (P2.a - 0.75) * 0.8, 0.0, 1.0);
+      #ifdef RUBAN
+      vec3 sol = texture2D(map, vW.xz / 5.0).rgb * cS;
+      #else
       vec3 sol = mix(texture2D(map, vW.xz / 3.7).rgb, texture2D(map, vW.zx / 19.0 + 0.3).rgb, 0.35 + 0.45 * far) * cS * mix(vec3(0.86, 0.84, 0.82), vec3(1.12), tache) * (0.9 + 0.25 * P2.r);
+      #endif
+      #ifdef PISTE
+      sol = mix(vec3(dot(sol, vec3(0.3, 0.55, 0.15))) * vec3(1.06, 1.0, 0.9), sol, 0.6);
+      #endif
       #ifdef HERBE
       vec3 herbe = mix(texture2D(tG, vW.xz / 3.1).rgb, texture2D(tG, vW.zx / 17.0 + 0.37).rgb, 0.35 + 0.45 * far) * cG * mix(vec3(0.72, 0.9, 0.62), vec3(1.3, 1.14, 0.8), tache); sol = mix(sol, herbe, vColor.r);
       #endif
+      #ifdef RUBAN
+      vec3 terre = mix(texture2D(map, vW.xz / 2.3).rgb, texture2D(map, vW.zx / 11.0).rgb, 0.4 + 0.3 * far) * cP * (0.72 + 0.42 * P2.a) * (0.82 + 0.36 * texture2D(tP, vW.xz / 1.3).r); terre = mix(vec3(dot(terre, vec3(0.3, 0.55, 0.15))) * vec3(1.05, 1.0, 0.92), terre, 0.62); sol = mix(sol, terre, smoothstep(0.3, 0.7, vColor.b + (texture2D(tP, vW.xz / 5.0).a - 0.76) * 0.9));
+      #endif
+      #ifndef RUBAN
       vec3 roc = texture2D(tR, vec2(vW.x + vW.z * 0.7, vW.y * 1.15) / 13.0).rgb * cR * (0.75 + 0.5 * P2.a);
       #ifndef STRATES
       roc = mix(vec3(dot(roc, vec3(0.3, 0.55, 0.15))) * vec3(1.02, 1.0, 0.97), roc, 0.22);
       #else
       float b = vW.y * 0.62 + P1.a * 3.0 + P2.r * 0.8; roc *= mix(vec3(0.74, 0.6, 0.56), vec3(1.25, 1.12, 1.0), 0.5 + 0.5 * sin(b * 2.1) * sin(b * 0.73 + 1.0));
       #endif
-      sol = mix(sol, roc, smoothstep(0.25, 0.75, vColor.g + (P2.a - 0.78) * 0.7)); sol = mix(sol, vec3(0.86, 0.91, 1.0) * (0.86 + 0.2 * P2.a), smoothstep(0.35, 0.65, vColor.b + (P2.a - 0.78) * 0.5)); diffuseColor.rgb *= sol;`)
+      sol = mix(sol, roc, smoothstep(0.25, 0.75, vColor.g + (P2.a - 0.78) * 0.7));
+      #endif
+      #ifndef PISTE
+      sol = mix(sol, vec3(0.86, 0.91, 1.0) * (0.86 + 0.2 * P2.a), smoothstep(0.35, 0.65, vColor.b + (P2.a - 0.78) * 0.5));
+      #endif
+      diffuseColor.rgb *= sol;`)
       .replace('#include <emissivemap_fragment>', hi ? '' : 'totalEmissiveRadiance += diffuseColor.rgb * vec3(0.32, 0.37, 0.42);');
-  }; m.customProgramCacheKey = () => 'sol' + hi + JSON.stringify(D) + p.s; return m;
+  }; m.customProgramCacheKey = () => 'sol' + hi + JSON.stringify(D) + p.s + (p.piste || ''); return m;
 }
 // terrain en grille autour du circuit ; rend y(x, z), la hauteur exacte du dessin
 export function ground(w, T, p) {
   const b = T.box, M = 235, cs = w.hi ? 4.4 : 5.4, x0 = b.x0 - M, z0 = b.z0 - M, nx = Math.ceil((b.x1 - b.x0 + 2 * M) / cs), nz = Math.ceil((b.z1 - b.z0 + 2 * M) / cs), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, R = Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 75, f = terrain(T, p.nat, p.canyon), Y = new Float32Array((nx + 1) * (nz + 1)), P = [], K = [], I = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * cs, z = z0 + j * cs, r = Math.hypot(x - cx, z - cz); let y = r > R + 155 ? -16 : f(x, z); y = y + (-16 - y) * st(R + 10, R + 150, r); Y[j * (nx + 1) + i] = y; }
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const q = j * (nx + 1) + i, x = x0 + i * cs, z = z0 + j * cs, dx = Y[q + (i < nx ? 1 : 0)] - Y[q - (i ? 1 : 0)], dz = Y[q + (j < nz ? nx + 1 : 0)] - Y[q - (j ? nx + 1 : 0)], n = 2 * cs / Math.hypot(dx, dz, 2 * cs); P.push(x, Y[q], z); K.push(...p.w(x, Y[q], z, n)); if (i < nx && j < nz) I.push(q, q + nx + 1, q + 1, q + 1, q + nx + 1, q + nx + 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, groundMat(w.hi, p)); o.receiveShadow = true; o.frustumCulled = false; o.userData.keep = true; w.add(o); w.R = R; w.mid = [cx, cz];
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, groundMat(w.hi, p)); o.receiveShadow = true; o.frustumCulled = false; o.userData.keep = true; o.renderOrder = 2; w.add(o); w.R = R; w.mid = [cx, cz];
   return (x, z) => { const u = clamp((x - x0) / cs, 0, nx - 0.001), v = clamp((z - z0) / cs, 0, nz - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, c = v - j, q = j * (nx + 1) + i; return a + c < 1 ? Y[q] + (Y[q + 1] - Y[q]) * a + (Y[q + nx + 1] - Y[q]) * c : Y[q + nx + 2] + (Y[q + nx + 1] - Y[q + nx + 2]) * (1 - a) + (Y[q + 1] - Y[q + nx + 2]) * (1 - c); };
 }
 
@@ -160,8 +176,9 @@ const BUILD = {
 function mats(w, k, tex, a, b) { const m = std({ map: tex, side: THREE.DoubleSide, roughness: 0.8 }); m.userData.own = true; for (const s of [-1, 1]) for (const z of [12, 20, 28]) { const x = s * 17, y = k.y(x, z); part(cyl(0.05, 0.07, 9, 8), paint('#dfe3e8', 0.4), { parent: w.scene, pos: [x, y + 4.4, z], shadow: false }); part(plane(2.2 * a, 2.2 * b), m, { parent: w.scene, pos: [x + 1.15 * a, y + 7.6, z], shadow: false }); } }
 
 export function decor(w, T, id) {
-  const p = PAYS[id]; if (!p.nat) return null; const y = ground(w, T, p), k = { T, y, free: (x, z, m = 14) => { if ((Math.abs(x) < 29 && z > -66 && z < 10) || Math.hypot(x - w.mid[0], z - w.mid[1]) > w.R + 70) return false; const [d, i] = T.near(x, z); if (d < m) return false; for (const j of T.jumps) if (j.gap) { const q = T.S[Math.round((j.s + j.gap / 2) / T.len * T.N) % T.N]; if (Math.abs((x - q.x) * q.tx + (z - q.z) * q.tz) < j.gap / 2 + 4 && Math.hypot(x - q.x, z - q.z) < 200) return false; } void i; return true; } };
+  const p = PAYS[id] || id; if (!p.nat) return null; const y = ground(w, T, p), k = { T, y, free: (x, z, m = 14) => { if ((Math.abs(x) < 29 && z > -66 && z < 10) || Math.hypot(x - w.mid[0], z - w.mid[1]) > w.R + 70) return false; const [d, i] = T.near(x, z); if (d < m) return false; for (const j of T.jumps) if (j.gap) { const q = T.S[Math.round((j.s + j.gap / 2) / T.len * T.N) % T.N]; if (Math.abs((x - q.x) * q.tx + (z - q.z) * q.tz) < j.gap / 2 + 4 && Math.hypot(x - q.x, z - q.z) < 200) return false; } void i; return true; } };
   k.pick = (d0, d1, m) => { for (let t = 0; t < 12; t++) { const s = T.S[Math.floor(Math.random() * T.N)], d = (Math.random() < 0.5 ? -1 : 1) * (d0 + (d1 - d0) * Math.pow(Math.random(), 1.35)), x = s.x - s.tz * d, z = s.z + s.tx * d; if (k.free(x, z, m)) return [x, z]; } return null; };
-  hills(w, { r0: w.R + 25, r1: w.R + 1000, center: w.mid, base: -14, haze: p.world.haze, ...p.hills }); BUILD[id](w, k); return k;
+  hills(w, { r0: w.R + 25, r1: w.R + 1000, center: w.mid, base: -14, haze: p.world.haze, ...p.hills }); (p.build || BUILD[id])(w, k); return k;
 }
 void noise;
+export { put, many, seat, solo, pierres, arbres, bord, chalet, vache, cactus, poteau, chateauEau, lathe, gable, matte, stone, st };

@@ -6,6 +6,7 @@ import { part, join, vpaint, vsteel, glove, pinShape, pinMat, bowlBall } from '.
 import { raceCar } from './vehicles.js';
 import { TEEN_GAMES, teens, player, best, champion } from './list.js';
 import { txt, panel, HoldButton, cursors, thumb, INK, FONT } from './hud.js';
+import { prepareHorse } from './horse.js';
 import { startBeat } from './beat.js';
 
 const P = (parent, g, m, o) => part(g, m, { parent, shadow: false, ...o });
@@ -13,6 +14,7 @@ const PROPS = {
   boxing(g) { const q = glove('#b3161e', 1); q.scale.setScalar(2.3); q.position.y = 0.02; q.rotation.y = 0.5; g.add(q); },
   bowling(g) { for (const [x, z] of [[-0.14, -0.06], [0.0, -0.14]]) P(g, pinShape().clone(), pinMat(), { pos: [x, -0.3, z], scale: 1.6 }); const b = bowlBall(0.17); b.position.set(0.13, -0.12, 0.08); b.rotation.x = 0.3; g.add(b); },
   fitness(g) { const L = [[cyl(0.022, 0.022, 0.62, 18), '#c9ced6', [0, 0, 0], [0, 0, Math.PI / 2]]]; for (const s of [-1, 1]) L.push([cyl(0.2, 0.2, 0.055, 36), '#1b1d22', [s * 0.2, 0, 0], [0, 0, Math.PI / 2]], [new THREE.TorusGeometry(0.185, 0.016, 8, 36), '#c62a1c', [s * 0.23, 0, 0], [0, Math.PI / 2, 0]], [cyl(0.14, 0.14, 0.045, 30), '#23262d', [s * 0.255, 0, 0], [0, 0, Math.PI / 2]], [cyl(0.05, 0.05, 0.05, 20), '#c9ced6', [s * 0.3, 0, 0], [0, 0, Math.PI / 2]]); P(g, join(L), vsteel()); },
+  equi(g) { const m = P(g, new THREE.TorusGeometry(0.17, 0.042, 12, 40, Math.PI * 1.5).rotateZ(-Math.PI * 0.25), metal('#f2b42c', 0.22), { pos: [0, 0.02, 0] }); m.scale.z = 0.6; for (let i = 0; i < 7; i++) { const a = -0.6 + i * 0.722; P(g, box(0.018, 0.028, 0.06, 0.004), metal('#6b4a12', 0.5), { pos: [Math.cos(a) * 0.17, 0.02 + Math.sin(a) * 0.17, 0] }); } },
   drive(g) { const c = raceCar('#b80f18', '#f1f1ee', 1); c.scale.setScalar(0.165); c.position.y = -0.13; c.rotation.y = Math.PI * 0.78; g.add(c); },
   rail(g) { const t = canvasTex(256, 256, (c) => { [['#f2efe6', 126], ['#b3161e', 104], ['#f2efe6', 80], ['#b3161e', 56], ['#e8b21c', 28]].forEach(([k, r]) => { c.fillStyle = k; c.beginPath(); c.arc(128, 128, r, 0, 7); c.fill(); }); }), m = std({ map: t, roughness: 0.5 }); m.userData.own = true; P(g, cyl(0.29, 0.29, 0.05, 48), metal('#5b616c', 0.4), { rot: [Math.PI / 2, 0, 0] }); P(g, new THREE.CircleGeometry(0.28, 48), m, { pos: [0, 0, 0.027] }); for (const [x, y] of [[0.03, 0.02], [-0.07, 0.06], [0.1, -0.09]]) P(g, new THREE.CircleGeometry(0.013, 14), paint('#050505', 1), { pos: [x, y, 0.029] }); },
   saber(g) { for (const [s, c] of [[-1, '#ff8a1f'], [1, '#12c2b0']]) { const k = new THREE.Group(); k.rotation.z = s * 0.6; g.add(k); const at = { pos: [0, 0.12, s * 0.05] }; P(k, capsule(0.017, 0.46), glow('#ffffff', 2.5), at); const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.4), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }); m.userData.own = true; P(k, capsule(0.034, 0.46), m, at); P(k, join([[cyl(0.03, 0.03, 0.2, 22), '#c3c8d0'], [cyl(0.036, 0.03, 0.03, 22), '#16181d', [0, 0.1, 0]], ...[0, 1, 2, 3].map(i => [new THREE.TorusGeometry(0.031, 0.005, 6, 22), '#16181d', [0, -0.08 + i * 0.025, 0], [Math.PI / 2, 0, 0]])]), vsteel(), { pos: [0, -0.24, s * 0.05] }); } },
@@ -69,8 +71,8 @@ export class ArcadeScene {
 
   update(dt) {
     const app = this.app, { W, H } = app, cam = this.world.camera;
-    this.t += dt; this.cool -= dt;
-    const dist = Math.max(7.2, 12.4 / (2 * Math.tan(21 * Math.PI / 180) * W / H));
+    this.t += dt; this.cool -= dt; if (this.t > 1.5 && prepareHorse(2)) prepareHorse(2, 1);      // les chevaux se préparent pendant qu'on choisit
+    const dist = Math.max(7.2, 13.7 / (2 * Math.tan(21 * Math.PI / 180) * W / H));
     cam.position.set(Math.sin(this.t * 0.4) * 0.15, 1.75, dist - 0.4); cam.lookAt(0, 1.32, 0); cam.updateMatrixWorld();
     let hot = -1, hand = -1;
     for (const h of app.body.hands()) { const i = this.at(h.x, h.y); if (i >= 0) { hot = i; if (!h.mouse) hand = i; } }

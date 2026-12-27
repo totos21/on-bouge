@@ -23,6 +23,7 @@ export function grassMat(hi, tint = '#a6cc88') {
 // ---------- arbres ----------
 const leafTexOf = ([R, G, B]) => canvasTex(256, 256, (c, W) => { c.clearRect(0, 0, W, W); for (let i = 0; i < 420; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * 112, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, k = 0.55 + 0.6 * i / 420; c.save(); c.translate(x, y); c.rotate(Math.random() * 7); c.fillStyle = `rgb(${(R + rnd(-12, 34)) * k | 0},${(G + rnd(-14, 30)) * k | 0},${(B + rnd(-10, 14)) * k | 0})`; c.beginPath(); c.ellipse(0, 0, rnd(8, 14), rnd(3.6, 6), 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#5b4a38'; c.fillRect(0, 0, 14, 14); }), leafTex = once(() => leafTexOf([62, 104, 34]));
 export const cherryMat = two((hi) => leafy(leafTexOf([222, 150, 176]), hi));
+export const mapleMat = [[205, 84, 24], [228, 160, 44], [170, 40, 26]].map((c) => two((hi) => leafy(leafTexOf(c), hi)));      // érables d'automne
 export const leafMat = two((hi) => leafy(leafTex(), hi)), pineMat = two((hi) => leafy(pineTex(), hi, { color: bright('#ffffff', 1.5) }));
 // feuillus : tronc, branches, masses de feuilles
 export const leafTrees = once(() => [0, 1, 2].map((v) => {

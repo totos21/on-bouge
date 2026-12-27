@@ -10,6 +10,7 @@ export const TRACKS = {
   saber: { bpm: 120, root: 41, prog: [0, 3, 0, 5], lead: 'triangle' },
   athle: { bpm: 138, root: 45, prog: [0, 3, 5, 7], lead: 'square', hard: true },
   ski: { bpm: 130, root: 47, prog: [0, 5, 3, 7], lead: 'triangle', hard: true },
+  equi: { bpm: 126, root: 43, prog: [0, 5, 7, 5], lead: 'triangle' },
 };
 const SCALE = [0, 3, 5, 7, 10, 12, 15];
 export function startBeat(sound, id) {
@@ -52,6 +53,11 @@ export const sfx = (s) => ({
   pins: (n) => { for (let i = 0; i < Math.min(14, 2 + n * 1.4); i++) s.noise({ dur: 0.06, vol: 0.4, f0: 900 + Math.random() * 1300, q: 5, at: Math.random() * 0.06 * n * 0.6 }); },
   roll: () => s.noise({ dur: 1.5, vol: 0.22, type: 'lowpass', f0: 220, f1: 320 }),
   beep: (hi) => s.tone({ type: 'square', f0: hi ? 1040 : 520, dur: hi ? 0.45 : 0.14, vol: 0.13, filter: { type: 'lowpass', freq: 3000 } }),
+  // cheval : sabots, appel du saut, barres qui tombent, hennissement
+  hoof: (p = 1, at = 0) => { const k = 0.85 + Math.random() * 0.3; s.tone({ f0: 125 * k, f1: 48, dur: 0.09, vol: 0.42 * p, at }); s.noise({ dur: 0.045, vol: 0.2 * p, type: 'lowpass', f0: 900 * k, f1: 250, at }); },
+  leap: () => { s.noise({ dur: 0.4, vol: 0.2, type: 'bandpass', f0: 380, f1: 1100 }); s.tone({ f0: 100, f1: 46, dur: 0.14, vol: 0.5 }); },
+  crash: () => { for (let i = 0; i < 6; i++) { const t = i * 0.07 + Math.random() * 0.05; s.tone({ type: 'triangle', f0: 340 + Math.random() * 380, f1: 180, dur: 0.09, vol: 0.3, at: t }); s.noise({ dur: 0.06, vol: 0.32, f0: 700 + Math.random() * 900, q: 3, at: t }); } },
+  neigh: () => { for (let i = 0; i < 17; i++) { const f = 1150 - i * 38 + (i % 2 ? 130 : -60); s.tone({ type: 'sawtooth', f0: f, f1: f * 0.92, dur: 0.075, vol: 0.13 * (1 - i / 22), at: i * 0.052, filter: { type: 'bandpass', freq: 1500 - i * 30, q: 1.6 } }); } s.noise({ dur: 0.3, vol: 0.14, type: 'lowpass', f0: 1100, f1: 300, at: 0.92 }); },
   good: () => s.coin(), win: () => s.fanfare(),
   lose: () => [392, 349, 311, 233].forEach((f, i) => s.tone({ type: 'triangle', f0: f, dur: 0.35, vol: 0.25, at: i * 0.22 })),
 });
