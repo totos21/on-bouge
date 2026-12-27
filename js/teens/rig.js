@@ -11,7 +11,7 @@ export const TUNE = {
   leanFull: 0.75, tiltFull: 0.5, crouchFull: 0.85,
   flick: 1.0, flickAll: 1.9, flickCool: 0.28, aimX: 1.25, aimY: 0.95, aimLag: 0.13, buttonHold: 30,
   swingVel: 1.0, swingRise: 2.6, wheelFull: 0.75, pitchFull: 0.42, pitchDead: 0.12,
-  stepKnee: 0.16, stepArm: 0.3, runFull: 3.8, jumpOn: 0.6, jumpOff: 0.25,
+  stepLeg: 0.12, stepArm: 0.16, runFull: 3.6, jumpOn: 0.6, jumpOff: 0.25,
 };
 const angleAt = (a, b, c) => {
   const u = [a.x - b.x, a.y - b.y, a.z - b.z], v = [c.x - b.x, c.y - b.y, c.z - b.z];
@@ -30,7 +30,7 @@ export class Rig {
     this.aim = { x: 0, y: 0, side: null, ok: false }; this.aimHist = []; this.fireCool = 0; this.flickArmed = true; this.swingCool = 0;
     this.calibrating = false; this.queue = []; this.mouseMode = false;
     this.ev = { punch: [], fire: null, swing: null, tap: false, trigger: false, jump: null, step: null };
-    this.runT = 0; this.run = 0; this.cad = 0; this.stepAt = -9; this.stepSide = 0; this.stepMax = 0; this.stepBy = ''; this.jumpArmed = true;
+    this.runT = 0; this.run = 0; this.cad = 0; this.stepAt = -9; this.stepSide = 0; this.stepBy = ''; this.legAt = -9; this.osc = { leg: { m: null, s: 0, beat: 0 }, arm: { m: null, s: 0, beat: 0 }, elb: { m: null, s: 0, beat: 0 } }; this.jumpArmed = true;
   }
   // un pas de course (sur place) : le rythme des pas donne la vitesse, l'amplitude un petit bonus
   stepped(side, amp = 0.8) {
@@ -38,6 +38,13 @@ export class Rig {
     const gap = this.runT - this.stepAt; this.stepSide = side; this.stepAt = this.runT;
     if (gap < 1) { const c = Math.min(9, 1 / Math.max(0.1, gap)) * clamp(0.7 + amp * 0.4, 0.7, 1.1); this.cad += (c - this.cad) * (this.cad ? 0.4 : 0.7); } else this.cad = 1.5;
     this.queue.push({ t: 'step', side });
+  }
+  // balancier gauche-droite : rend +1 / -1 quand le mouvement passe franchement de l'autre côté de sa moyenne. beat : nombre de balancements réguliers d'affilée
+  swing(o, v, min, dt) {
+    if (v == null) { o.m = null; o.beat = 0; o.s = 0; return 0; }
+    if (o.m == null) { o.m = v; o.top = 0; o.t = 9; } o.t += dt; o.m += (v - o.m) * Math.min(1, dt / 0.7); const x = v - o.m, th = Math.max(min, 0.38 * o.top); o.top = Math.max(Math.abs(x), o.top * Math.exp(-dt / 0.8));
+    const s = x > th ? 1 : x < -th ? -1 : 0; if (!s || s === o.s) { if (o.t > 0.8) o.beat = 0; return 0; }
+    if (o.t < 0.09) return 0; o.beat = o.t > 0.12 && o.t < 0.62 ? o.beat + 1 : 0; o.s = s; o.t = 0; return s;
   }
   // vitesse de course 0..1,15 ; elle retombe dès que les pas s'arrêtent
   runTick(dt) {
@@ -179,13 +186,12 @@ export class Rig {
       const e = (pts[L.knee[i]].y - pts[L.hip[i]].y) / S; this.kneeH[k] = e;
       this.kneeUp[k] = this.kneeUp[k] ? e < 0.8 : e < 0.55;
     });
-    // course sur place : les genoux montent l'un après l'autre (ou les bras, si les genoux sont hors de l'image)
-    const by = this.legs ? 'k' : l.ok && r.ok ? 'a' : ''; if (by !== this.stepBy) { this.stepBy = by; this.stepMax = 0; }
-    if (by) {
-      const df = by === 'k' ? this.kneeH.r - this.kneeH.l : (r.y - l.y) * 0.6, th = by === 'k' ? TUNE.stepKnee : TUNE.stepArm * 0.6, s = df > th ? 1 : df < -th ? -1 : 0;   // + : genou gauche levé
-      if (s && s !== this.stepSide) { this.stepped(s, this.stepMax); this.stepMax = 0; }
-      this.stepMax = Math.max(this.stepMax, Math.abs(df));
-    }
+    // course sur place, lue sur les points du moment (le lissage efface les petits pas). Vu de face, un genou qui avance vers la caméra
+    // paraît redescendre : ce sont surtout les pieds qui montrent la foulée. Pieds hors de l'image : on prend les bras, s'ils battent en rythme.
+    const R = raw?.pts || pts, gap = (q) => (R[q[1]].y - R[q[0]].y) / S, feet = ok(27, 0.25) && ok(28, 0.25), knees = ok(25, 0.35) && ok(26, 0.35); this.stepBy = feet ? 'p' : knees ? 'k' : l.ok && r.ok ? 'a' : '';
+    const leg = this.swing(this.osc.leg, feet || knees ? (feet ? gap(L.ank) + 0.6 * (knees ? gap(L.knee) : 0) : 1.3 * gap(L.knee)) : null, TUNE.stepLeg, dt); if (leg) { this.legAt = this.runT; this.stepped(leg, this.osc.leg.top); }
+    const { arm, elb } = this.osc, a1 = this.swing(arm, l.ok && r.ok ? gap(L.wr) : null, TUNE.stepArm, dt), a2 = this.swing(elb, ok(13) && ok(14) ? gap(L.el) : null, TUNE.stepArm, dt), cur = this.armBy === elb ? elb : arm, oth = cur === arm ? elb : arm, best = this.armBy = (oth.top || 0) > (cur.top || 0) * 1.6 || (!cur.beat && oth.beat >= 2) ? oth : cur, as = best === elb ? a2 : a1;
+    if (as && best.beat >= 2 && this.runT - this.legAt > 0.6) this.stepped(as, best.top);
     this.runTick(dt);
     this.feetWide = ok(27, 0.4) && ok(28, 0.4) ? Math.abs(pts[27].x - pts[28].x) / S : null;
     const ny = (pts[0].y - mid.y) / S;
@@ -195,6 +201,7 @@ export class Rig {
 
   // ---- à chaque image du jeu ---- (body : js/pose.js ; W,H : taille de l'écran)
   update(dt, body, W, H) {
+    if (body.who !== this._who) { this._who = body.who; this.present = false; this.baseX = null; }      // un autre joueur a pris la place : on refait les repères
     if (body.pts && body.frame !== this._frame) { this._frame = body.frame; this.ingest(body.pts, body.world, body.frameDt || 0.033, body.raw); }
     if (!body.pts) this.present = false;
     if (!this.present) this.runTick(dt);

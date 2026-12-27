@@ -49,7 +49,7 @@ Des jeux en 3D pour les ados et les adultes. La difficulté monte, on peut perdr
 | ![Boxe](captures/boxe.jpg) | ![Bowling](captures/bowling.jpg) |
 | **Boxe**<br>On se défoule : rafales de directs, crochets et uppercuts, garde, esquives, jauge de rage et compte au tapis. | **Bowling**<br>Un pas pour se placer, le bras en arrière, et on lance. Finir le geste sur le côté donne de l'effet. |
 | ![Fitness](captures/fitness.jpg) | ![Course](captures/course.jpg) |
-| **Fitness**<br>Squats, jumping jacks, montées de genoux et boxe : on imite le coach. | **Course**<br>Les deux mains sur un volant imaginaire, six tours, des turbos au sol. |
+| **Fitness**<br>Squats, jumping jacks, montées de genoux et boxe : on imite le coach. | **Course**<br>Les deux mains sur un volant imaginaire, six circuits (France, Suisse, Égypte, Japon, États-Unis, Brésil) avec côtes, descentes et tremplins. |
 | ![Avion](captures/avion.jpg) | ![Tir sur rails](captures/tir.jpg) |
 | **Avion**<br>On incline les mains pour virer, on les lève pour monter. Chaque anneau redonne du carburant. | **Tir sur rails**<br>On vise bras tendu des robots et des drones, et on s'accroupit pour se mettre à l'abri. |
 | ![Épées de lumière](captures/epees.jpg) | ![Athlétisme](captures/athletisme.jpg) |

@@ -2,7 +2,7 @@ export const TEEN_GAMES = [
   { id: 'boxing', title: 'Boxe', color: '#FF4A36', how: [['🥊', 'Frappe des deux mains, aussi vite que tu veux'], ['🛡️', 'Gant jaune allumé : mains devant le visage'], ['↔️', 'Gant rouge allumé : penche-toi ou accroupis-toi']] },
   { id: 'bowling', title: 'Bowling', color: '#2B59FF', how: [['↔️', 'Fais un pas de côté pour te placer'], ['🎳', 'Bras en arrière, puis lance vers l’avant'], ['🌀', 'Finis le geste sur le côté pour l’effet']] },
   { id: 'fitness', title: 'Fitness', color: '#FF6FB0', how: [['🧍', 'Recule : on doit voir tes genoux'], ['👀', 'Imite le coach'], ['🔥', 'Remplis l’objectif pour le bonus']] },
-  { id: 'drive', title: 'Course et avion', color: '#FFD400', how: [], records: [['drive-car', 'Course'], ['drive-plane', 'Avion']] },
+  { id: 'drive', title: 'Course et avion', color: '#FFD400', how: [], records: [['drive-car', 'France'], ['drive-suisse', 'Suisse'], ['drive-egypte', 'Égypte'], ['drive-japon', 'Japon'], ['drive-usa', 'États-Unis'], ['drive-bresil', 'Brésil'], ['drive-plane', 'Avion']] },
   { id: 'rail', title: 'Tir sur rails', color: '#12C2B0', how: [['👉', 'Vise avec le bras tendu'], ['💥', 'Coup de poignet vers le haut, ou bouton, pour tirer'], ['⬇️', 'Accroupis-toi : à l’abri, et ça recharge']] },
   { id: 'saber', title: 'Épées de lumière', color: '#8B4DFF', how: [['⚔️', 'Une épée dans chaque main'], ['🔵', 'Frappe les tirs pour les renvoyer'], ['✂️', 'Tranche les drones qui foncent']] },
   { id: 'athle', title: 'Athlétisme', color: '#FF8A1F', how: [['🏃', 'Cours sur place : plus tes pas sont rapides, plus tu vas vite'], ['🚧', 'Saute juste avant les haies'], ['🔫', 'Attends « Partez ! » pour démarrer']] },

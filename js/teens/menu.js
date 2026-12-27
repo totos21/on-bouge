@@ -98,11 +98,11 @@ export class ArcadeScene {
     const app = this.app, { W, H } = app, st = app.store, u = Math.min(H * 0.1, W * 0.07);
     txt(c, 'Choisis ta borne', W / 2, H * 0.085, Math.min(H * 0.09, W * 0.06));
     for (const cab of this.cabs) {
-      const r = this.rect(cab), b = this.recs(cab.g).map(([id, n]) => [n, best(st, id)]).filter(q => q[1]).map(([n, v]) => (n ? n + ' ' : 'Record ') + v).join(', ');
+      const r = this.rect(cab), b = this.recs(cab.g).map(([id, n]) => [n, best(st, id)]).filter(q => q[1]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, v]) => (n ? n + ' ' : 'Record ') + v).join(', ');
       if (cab.p > 0) { c.fillStyle = INK; c.fillRect(r.x - r.w * 0.45, r.y - 34, r.w * 0.9, 18); c.fillStyle = C.teal; c.fillRect(r.x - r.w * 0.45 + 4, r.y - 30, (r.w * 0.9 - 8) * Math.min(1, cab.p), 10); }
       txt(c, b || 'À toi de jouer', r.x, r.y + r.h + H * 0.035, Math.max(12, H * 0.024), { body: true, max: r.w * 1.05 });
     }
-    if (this.hot >= 0) { const g = this.cabs[this.hot].g, s = this.recs(g).map(([id, n]) => [n, champion(st, id)]).filter(q => q[1]).map(([n, ch]) => `${n || g.title} : ${ch.name}, ${ch.score}`).join('   '); if (s) txt(c, 'Meilleur score. ' + s, W / 2, H * 0.17, H * 0.03, { body: true }); }
+    if (this.hot >= 0) { const g = this.cabs[this.hot].g, s = this.recs(g).map(([id, n]) => [n, champion(st, id)]).filter(q => q[1]).sort((a, b) => b[1].score - a[1].score).slice(0, 3).map(([n, ch]) => `${n || g.title} : ${ch.name}, ${ch.score}`).join('   '); if (s) txt(c, 'Meilleur score. ' + s, W / 2, H * 0.17, H * 0.03, { body: true }); }
     const y = H - u - 18; this.next.text = player(st);
     Object.assign(this.back, { x: 24, y, w: u * 2.6, h: u }); Object.assign(this.next, { x: W / 2 - u * 1.9, y, w: u * 3.8, h: u }); Object.assign(this.add, { x: W / 2 + u * 2.05, y, w: u * 2.8, h: u });
     this.back.draw(c); this.next.draw(c); this.add.draw(c);

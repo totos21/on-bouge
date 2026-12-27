@@ -21,7 +21,8 @@ export function grassMat(hi, tint = '#a6cc88') {
 }
 
 // ---------- arbres ----------
-const leafTex = once(() => canvasTex(256, 256, (c, W) => { c.clearRect(0, 0, W, W); for (let i = 0; i < 420; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * 112, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, k = 0.55 + 0.6 * i / 420; c.save(); c.translate(x, y); c.rotate(Math.random() * 7); c.fillStyle = `rgb(${(62 + rnd(-12, 34)) * k | 0},${(104 + rnd(-14, 30)) * k | 0},${(34 + rnd(-10, 14)) * k | 0})`; c.beginPath(); c.ellipse(0, 0, rnd(8, 14), rnd(3.6, 6), 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#5b4a38'; c.fillRect(0, 0, 14, 14); }));
+const leafTexOf = ([R, G, B]) => canvasTex(256, 256, (c, W) => { c.clearRect(0, 0, W, W); for (let i = 0; i < 420; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * 112, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, k = 0.55 + 0.6 * i / 420; c.save(); c.translate(x, y); c.rotate(Math.random() * 7); c.fillStyle = `rgb(${(R + rnd(-12, 34)) * k | 0},${(G + rnd(-14, 30)) * k | 0},${(B + rnd(-10, 14)) * k | 0})`; c.beginPath(); c.ellipse(0, 0, rnd(8, 14), rnd(3.6, 6), 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#5b4a38'; c.fillRect(0, 0, 14, 14); }), leafTex = once(() => leafTexOf([62, 104, 34]));
+export const cherryMat = two((hi) => leafy(leafTexOf([222, 150, 176]), hi));
 export const leafMat = two((hi) => leafy(leafTex(), hi)), pineMat = two((hi) => leafy(pineTex(), hi, { color: bright('#ffffff', 1.5) }));
 // feuillus : tronc, branches, masses de feuilles
 export const leafTrees = once(() => [0, 1, 2].map((v) => {
@@ -31,20 +32,23 @@ export const leafTrees = once(() => [0, 1, 2].map((v) => {
   return geom(P, N, K, U, I);
 }));
 // répartit des arbres variés : list = [[x, y, z, taille]…]
-export function forest(world, list, { pine = 0.4, shadow = true } = {}) {
+export function forest(world, list, { pine = 0.4, shadow = true, mat = leafMat } = {}) {
   const G = [...leafTrees(), ...trees().slice(0, 3)], B = G.map(() => []), o = new THREE.Object3D(); for (const [x, y, z, s = 1] of list) { const k = Math.random() < pine ? 3 + Math.floor(Math.random() * 3) : Math.floor(Math.random() * 3); o.position.set(x, y, z); o.rotation.y = Math.random() * 7; o.scale.setScalar(s * (k > 2 ? 1.25 : 1)); o.scale.y *= rnd(0.9, 1.2); o.updateMatrix(); B[k].push(o.matrix.clone()); }
-  B.forEach((l, k) => { if (!l.length) return; const m = new THREE.InstancedMesh(G[k].clone(), k > 2 ? pineMat(world.hi) : leafMat(world.hi), l.length); l.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = shadow; m.receiveShadow = false; m.userData.keep = true; m.frustumCulled = false; world.add(m); });
+  B.forEach((l, k) => { if (!l.length) return; const m = new THREE.InstancedMesh(G[k].clone(), k > 2 ? pineMat(world.hi) : mat(world.hi), l.length); l.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = shadow; m.receiveShadow = false; m.userData.keep = true; m.frustumCulled = false; world.add(m); });
 }
 
 // ---------- collines et montagnes lointaines ---------- tout autour, éclairées une fois pour toutes
-export function hills(world, { r0 = 300, r1 = 1100, h = 230, base = -12, seed = 3, haze = '#c4d6ec', center = [0, 0] } = {}) {
-  const NA = world.hi ? 420 : 300, NR = world.hi ? 46 : 34, P = [], K = [], I = [], sun = world.dir, H = (x, z) => { const r = Math.hypot(x, z), X = x / 210 + seed, Z = z / 210 + seed * 2; let s = 0, a = 0.55, f = 1; for (let i = 0; i < 5; i++) { s += a * (i < 2 ? noise(X * f, Z * f, seed) : 1 - Math.abs(noise(X * f, Z * f, seed + i) * 2 - 1)); a *= 0.47; f *= 2.1; } return base + st(r0, r0 + (r1 - r0) * 0.75, r) * h * Math.pow(s, 1.7) * 1.7 + st(r0, r0 + 50, r) * 6 * s; };
+// pal : couleurs du pays (sombre, clair) pour l'herbe g, les bois w, la roche r ; rk : où commence la roche ; snow : où commence la neige (0 à 1) ; open : côté sans relief (vers la mer)
+const PAL = { g: [[0.1, 0.15, 0.07], [0.42, 0.5, 0.2]], w: [[0.02, 0.05, 0.035], [0.13, 0.22, 0.08]], r: [[0.1, 0.11, 0.14], [0.5, 0.45, 0.4]], rk: 0.42, snow: 9, wood: 0 };
+export function hills(world, { r0 = 300, r1 = 1100, h = 230, base = -12, seed = 3, haze = '#c4d6ec', center = [0, 0], pal = {}, pow = 1.7, open = null } = {}) {
+  const Q = { ...PAL, ...pal }, side = open ? (x, z, r) => st(-0.1, 0.35, -(x * open[0] + z * open[1]) / (r || 1)) : () => 1;
+  const NA = world.hi ? 420 : 300, NR = world.hi ? 46 : 34, P = [], K = [], I = [], sun = world.dir, H = (x, z) => { const r = Math.hypot(x, z), X = x / 210 + seed, Z = z / 210 + seed * 2; let s = 0, a = 0.55, f = 1; for (let i = 0; i < 5; i++) { s += a * (i < 2 ? noise(X * f, Z * f, seed) : 1 - Math.abs(noise(X * f, Z * f, seed + i) * 2 - 1)); a *= 0.47; f *= 2.1; } return base + side(x, z, r) * (st(r0, r0 + (r1 - r0) * 0.75, r) * h * Math.pow(s, pow) * 1.7 + st(r0, r0 + 50, r) * 6 * s); };
   for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) { const a = i / NA * Math.PI * 2, r = r0 + Math.pow(j / NR, 1.3) * (r1 - r0), x = Math.sin(a) * r, z = -Math.cos(a) * r, y = H(x, z), e = 4, n = V(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize(); P.push(x, y, z); K.push(n.dot(sun), n.y, st(r0 * 0.7, r1 * 1.05, r)); }
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const q = j * (NA + 1) + i; I.push(q, q + 1, q + NA + 1, q + 1, q + NA + 2, q + NA + 1); }
-  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: powder() }, hz: { value: new THREE.Color(haze) }, top: { value: base + h } }, vertexShader: 'attribute vec3 color; varying vec3 vK, vP; void main() { vK = color; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 vK, vP; uniform sampler2D t; uniform vec3 hz; uniform float top; void main() {
-      vec4 a = texture2D(t, vP.xz / 140.0), b = texture2D(t, vP.zx / 37.0 + 0.4); float l = clamp((vK.x + (a.r - 0.5) * 0.7 + (b.g - 0.5) * 0.9) * 1.15, 0.0, 1.0), f = smoothstep(0.72, 0.8, a.a * 0.75 + b.a * 0.25 + (0.9 - vK.y) * 0.4), hh = vP.y / top;
-      vec3 grass = mix(vec3(0.1, 0.15, 0.07), vec3(0.42, 0.5, 0.2), l), wood = mix(vec3(0.02, 0.05, 0.035), vec3(0.13, 0.22, 0.08), l) * (0.5 + b.a * 0.7), rock = mix(vec3(0.1, 0.11, 0.14), vec3(0.5, 0.45, 0.4), l) * (0.5 + b.a * 0.6);
-      vec3 c = mix(grass, wood, f); c = mix(c, rock, smoothstep(0.42, 0.62, hh + (a.a - 0.75) * 0.5 + (0.85 - vK.y) * 0.4)); c = mix(c, hz, clamp(vK.z * 0.82, 0.0, 0.86)); gl_FragColor = vec4(c, 1.0);
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: powder() }, hz: { value: new THREE.Color(haze) }, top: { value: base + h }, k: { value: new THREE.Vector3(Q.rk, Q.snow, Q.wood) }, pg: { value: Q.g.map(c => V(...c)) }, pw: { value: Q.w.map(c => V(...c)) }, pr: { value: Q.r.map(c => V(...c)) } }, vertexShader: 'attribute vec3 color; varying vec3 vK, vP; void main() { vK = color; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 vK, vP; uniform sampler2D t; uniform vec3 hz, k, pg[2], pw[2], pr[2]; uniform float top; void main() {
+      vec4 a = texture2D(t, vP.xz / 140.0), b = texture2D(t, vP.zx / 37.0 + 0.4); float l = clamp((vK.x + (a.r - 0.5) * 0.7 + (b.g - 0.5) * 0.9) * 1.15, 0.0, 1.0), f = smoothstep(0.72, 0.8, a.a * 0.75 + b.a * 0.25 + (0.9 - vK.y) * 0.4 - k.z), hh = vP.y / top;
+      vec3 grass = mix(pg[0], pg[1], l), wood = mix(pw[0], pw[1], l) * (0.5 + b.a * 0.7), rock = mix(pr[0], pr[1], l) * (0.5 + b.a * 0.6);
+      vec3 c = mix(grass, wood, f); c = mix(c, rock, smoothstep(k.x, k.x + 0.2, hh + (a.a - 0.75) * 0.5 + (0.85 - vK.y) * 0.4)); c = mix(c, mix(vec3(0.3, 0.42, 0.68), vec3(1.0, 0.96, 0.9), l), smoothstep(k.y, k.y + 0.1, hh + (a.a - 0.75) * 0.3 + (vK.y - 0.75) * 0.5)); c = mix(c, hz, clamp(vK.z * 0.82, 0.0, 0.86)); gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` }); m.userData.own = true; const o = new THREE.Mesh(geom(P, null, K, null, I), m); o.position.set(center[0], 0, center[1]); o.frustumCulled = false; world.add(o); return o;

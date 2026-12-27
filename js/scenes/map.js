@@ -1,4 +1,5 @@
 // La carte d'aventure : un chemin avec 7 étapes. On choisit en gardant la main sur une image.
+import { marker } from '../teens/hud.js';
 import { drawEmoji, label, Buddy, drawStar } from '../draw.js';
 import { GAMES } from '../games.js';
 import { startTune } from '../tunes.js';
@@ -160,7 +161,7 @@ export class MapScene {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.clip();
     ctx.translate(x + w, y); ctx.scale(-1, 1);
     const vw = app.video.videoWidth, vh = app.video.videoHeight, s = Math.max(w / vw, h / vh);
-    ctx.drawImage(app.video, (w - vw * s) / 2, (h - vh * s) / 2, vw * s, vh * s);
+    ctx.drawImage(app.video, (w - vw * s) / 2, (h - vh * s) / 2, vw * s, vh * s); marker(ctx, app, (w - vw * s) / 2, (h - vh * s) / 2, vw * s, vh * s);
     ctx.restore();
     ctx.lineWidth = 5; ctx.strokeStyle = app.body.present ? '#6CC36C' : '#fff';
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.stroke();

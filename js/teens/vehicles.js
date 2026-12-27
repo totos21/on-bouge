@@ -13,7 +13,7 @@ const TOP = [[-2, 0.52], [-1.75, 0.63], [-1.1, 0.76], [-0.5, 0.86], [0.6, 0.9], 
 const shell = once(() => nets((x, y, z) => {
   const X = Math.abs(x), w = curve(WID, z) - 0.07 * ((y - 0.5) / 0.32) ** 2; let d = smax(X - w, y - curve(TOP, z) + 0.05 * X * X, 0.1); d = smax(d, 0.17 - y, 0.05); d = smax(d, -1.93 + 0.1 * X * X - z, 0.1); d = smax(d, z - 1.9 + 0.06 * X * X, 0.08);
   for (const q of [-1.15, 1.15]) d = smin(d, Math.hypot(X - 0.66, (y - 0.47) / 1.15, (z - q) / 1.75) - 0.345, 0.09);     // ailes galbées
-  let c = smax(X - (0.77 - 0.36 * (y - 0.82)), y - 1.27 + 0.06 * X * X, 0.09); c = smax(c, (-z - 0.72 + (y - 0.82) * 1.45) * 0.57, 0.08); c = smax(c, (z - 1.72 + (y - 0.82) * 1.75) * 0.5, 0.12); d = smin(d, c, 0.045);
+  let c = smax(X - (0.77 - 0.36 * (y - 0.82)), y - 1.27 + 0.06 * X * X, 0.09); c = smax(c, (-z - 0.72 + (y - 0.82) * 1.45) * 0.57, 0.08); c = smax(c, (z - 1.72 + (y - 0.82) * 1.75) * 0.5, 0.12); c = smax(c, 0.74 - y, 0.05); d = smin(d, c, 0.045);      // l'habitacle a un plancher : sans lui il débordait derrière la voiture et ouvrait un trou sous les feux
   for (const q of [-1.15, 1.15]) d = smax(d, -Math.max(Math.hypot(y - 0.36, z - q) - 0.405, 0.6 - X), 0.018); return d;
 }, [-1.06, 0.1, -2.05], [1.06, 1.36, 2.02], 0.042));
 const carMat = (col, col2) => {

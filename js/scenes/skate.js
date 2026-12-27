@@ -1,5 +1,6 @@
 // Jeu 5 : La descente en skate — Pistache roule sur le chemin. L'enfant va à gauche / à droite pour attraper
 // les étoiles, saute par-dessus les troncs et se baisse sous les guirlandes. Une chute = « Oups ! », jamais perdu.
+import { marker } from '../teens/hud.js';
 import { GameScene } from './base.js';
 import { gameById } from '../games.js';
 import { drawEmoji, drawCharacter, label } from '../draw.js';
@@ -284,7 +285,7 @@ export class SkateScene extends GameScene {
     ctx.save();
     ctx.translate(x + w, y); ctx.scale(-1, 1);
     const vw = app.video.videoWidth, vh = app.video.videoHeight, s = Math.max(w / vw, h / vh);
-    ctx.drawImage(app.video, (w - vw * s) / 2, (h - vh * s) / 2, vw * s, vh * s);
+    ctx.drawImage(app.video, (w - vw * s) / 2, (h - vh * s) / 2, vw * s, vh * s); marker(ctx, app, (w - vw * s) / 2, (h - vh * s) / 2, vw * s, vh * s);
     ctx.restore();
     const zx = [x, x + w * 0.41, x + w * 0.59, x + w];
     ctx.fillStyle = 'rgba(255,210,60,.35)';

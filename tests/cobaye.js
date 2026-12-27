@@ -28,14 +28,14 @@ function studio({ dist = 2.6, high = 1.1, who = 'leo' }) {
 }
 async function worker() {
   if (W) return W; const src = await (await fetch('/js/pose.js')).text(), ver = src.match(/VER = '([^']+)'/)[1], model = src.match(/MODEL_URL = '([^']+)'/)[1]; const w = new Worker('/js/pose-worker.js');
-  const next = () => new Promise(r => { w.onmessage = e => r(e.data); }); const n = next(); w.postMessage({ init: true, cdn: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${ver}`, model, opts: { runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 } }); const a = await n; if (a.error) throw new Error(a.error); W = { w, next, how: a.ready, t: 1000 }; return W;
+  const next = () => new Promise(r => { w.onmessage = e => r(e.data); }); const n = next(); w.postMessage({ init: true, cdn: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${ver}`, model, code: location.origin + '/js/pose-detect.js' }); const a = await n; if (a.error) throw new Error(a.error); W = { w, next, how: a.ready, t: 1000 }; return W;
 }
 export const say = (r3) => Math.round(r3 * 1000) / 1000;
 // renvoie { name, fps, hits, ms, frames: [{ t, pts, world }] } (positions 0..1, comme MediaPipe)
 export async function film(name, o = {}) {
   const F = FILMS[name], k = await worker(), fps = o.fps || 30, key = JSON.stringify([o.dist, o.high, o.who]); if (S?.key !== key) S = { ...studio(o), key }; const out = [], ms = []; S.r.shadowMap.enabled = false;
   for (let i = 0; i < 12; i++) S.p.pose(pose(F, 0));
-  for (let i = -8; i < F.dur * fps; i++) { const t = Math.max(0, i / fps); S.p.pose({ ...pose(F, t), dt: 1 / fps }); S.r.render(S.s, S.cam); const img = await createImageBitmap(S.c, { resizeWidth: o.w || 960, resizeHeight: (o.w || 960) * 9 / 16, resizeQuality: 'low' }), n = k.next(); k.w.postMessage({ t: (k.t += 1000 / fps), img }, [img]); const m = await n; ms.push(m.ms); if (i >= 0) out.push({ t: say(t), pts: m.pts?.map(p => [say(p.x), say(p.y), say(p.visibility)]) || null, world: m.world?.map(p => [say(p.x), say(p.y), say(p.z)]) || null }); }
+  for (let i = -8; i < F.dur * fps; i++) { const t = Math.max(0, i / fps); S.p.pose({ ...pose(F, t), dt: 1 / fps }); S.r.render(S.s, S.cam); const img = await createImageBitmap(S.c, { resizeWidth: o.w || 960, resizeHeight: (o.w || 960) * 9 / 16, resizeQuality: 'low' }), n = k.next(); k.w.postMessage({ t: (k.t += 1000 / fps), img }, [img]); const m = await n; m.pts = m.list[0]; m.world = m.worlds[0]; ms.push(m.ms); if (i >= 0) out.push({ t: say(t), pts: m.pts?.map(p => [say(p.x), say(p.y), say(p.visibility)]) || null, world: m.world?.map(p => [say(p.x), say(p.y), say(p.z)]) || null }); }
   ms.sort((a, b) => a - b); return { name, fps, how: k.how, ms: +ms[ms.length >> 1].toFixed(1), hits: F.hits.map(h => ({ t: say(h.t), side: h.s < 0 ? 'l' : 'r', k: h.k })), frames: out };
 }
 export const shot = () => S.c.toDataURL('image/jpeg', 0.8);
@@ -43,10 +43,37 @@ export const shot = () => S.c.toDataURL('image/jpeg', 0.8);
 export async function direct(id, { rate = 3, secs = 12, params, page = false } = {}) {
   const app = window.app, b = app.body, k = studio({}), kinds = ['droit', 'droit', 'crochet', 'droit', 'corps', 'uppercut'], F = { hits: Array.from({ length: 600 }, (_, i) => ({ t: 8 + i / rate, s: i % 2 ? 1 : -1, k: kinds[i % 6], sp: 1.1, back: 1 })) }, stream = k.c.captureStream(30), t0 = performance.now();
   const tick = setInterval(() => { const t = (performance.now() - t0) / 1000; k.p.pose({ ...pose(F, t), dt: 1 / 30 }); k.r.render(k.s, k.cam); }, 33);
-  b.video.srcObject = stream; b.video.muted = true; await b.video.play(); b.camOk = true; const w = b.worker; if (page) { if (!b.landmarker) await b._loadHere(); b.worker = null; }
+  b.video.srcObject = stream; b.video.muted = true; await b.video.play(); b.camOk = true; const w = b.worker; if (page) { if (!b.det) await b._loadHere(); b.worker = null; }
   app.go(id, params); const g = app.scene; g.countLen = 6; const gaps = [], from = () => g.phase === 'play' && g.time > 1; let last = 0, f0 = 0, tf = 0, h0 = 0, on = true;
   const seen = (now) => { if (from()) { if (last) gaps.push(now - last); else { f0 = b.frame; tf = now; h0 = g.thrown; } last = now; } if (on) requestAnimationFrame(seen); }; requestAnimationFrame(seen);
   await new Promise(r => { const q = setInterval(() => { if (g.time > secs || g.phase === 'end' || performance.now() - t0 > (secs + 20) * 1000) { clearInterval(q); r(); } }, 100); }); on = false;
   const s = gaps.slice().sort((a, b) => a - b), T = (last - tf) / 1000; clearInterval(tick); stream.getTracks().forEach(t => t.stop()); b.worker = w; b.camOk = false; b.video.srcObject = null; k.r.dispose();
   return { page, images_s: +(gaps.length / T).toFixed(1), pire_5pc_ms: +s[Math.floor(s.length * 0.95)]?.toFixed(1), max_ms: +s.at(-1)?.toFixed(1), camera_s: +((b.frame - f0) / T).toFixed(1), detection_ms: +(b.detectMs || 0).toFixed(1), coups_joues: Math.round(T * rate), coups_lus: g.thrown - h0, portes: g.hits, q: app.stage.q };
+}
+
+// ---------- course sur place et salon plein de monde ----------
+// style : 'talons' (les pieds partent derrière), 'genoux' (les genoux montent), 'pas' (petits pas), 'bras' (jambes raides) ; hz : pas par seconde
+export function jog(t, { hz = 3, style = 'talons', arms = 1, x = 0 } = {}) {
+  const f = t * hz * Math.PI, s = Math.sin(f), up = (k) => Math.max(0, k * s), [H, B] = { talons: [0.2, -0.24], genoux: [0.26, 0.1], pas: [0.07, -0.05] }[style], bob = 0.035 * Math.abs(Math.cos(f)) * (style === 'pas' ? 0.5 : 1);
+  const foot = (k) => [k * 0.12 + x, 0.05 + H * up(-k), 0.02 + B * up(-k)], hand = (k) => { const w = 0.5 + 0.5 * k * s * arms; return arms ? [k * 0.2 + x - k * 0.06 * w, 1.02 + 0.22 * w, 0.12 + 0.26 * w] : [k * 0.26 + x, 0.86, 0.06]; };
+  return { hip: [x + 0.015 * s, 0.9 + bob, 0], tilt: [0.08, 0.12 * s, 0], hands: [hand(-1), hand(1)], elbows: [[-0.5, -0.6, -1], [0.5, -0.6, -1]], feet: [foot(-1), foot(1)] };
+}
+export const pose0 = { debout: () => ({ hip: [0, 0.92, 0], hands: [[-0.27, 0.86, 0.06], [0.27, 0.86, 0.06]] }), assis: (t) => ({ hip: [0, 0.48, 0], tilt: [-0.15, 0, 0], hands: [[-0.2, 0.75 + 0.05 * Math.sin(t * 3), 0.35], [0.2, 0.75, 0.35]], feet: [[-0.14, 0.05, 0.45], [0.14, 0.05, 0.45]] }), attend: (t) => ({ hip: [0.05 * Math.sin(t * 1.3), 0.91, 0], tilt: [0, 0.2 * Math.sin(t * 0.9), 0.04 * Math.sin(t * 1.3)], hands: [[-0.25 + 0.05 * Math.sin(t), 0.9 + 0.08 * Math.sin(t * 1.7), 0.1], [0.25, 0.88 + 0.1 * Math.max(0, Math.sin(t * 0.8)), 0.12]] }) };
+// salon : gens = [{ who, at: [x, z], ry, size, pose(t) }], le premier est le joueur. Même caméra que studio().
+export function room(gens, o = {}) {
+  const k = studio(o); k.cam.position.set(0, o.high ?? 1.1, o.dist ?? 2.6); k.cam.lookAt(0, o.look ?? 1, 0); k.s.remove(k.p.g); const C = ['#b3202a', '#2d5fa8', '#3b7a4b', '#c9a227', '#6b4a8c'];
+  k.L = gens.map((g, i) => { const p = i || (g.who && g.who !== 'leo') ? new Person(g.who || ['leo', 'nova', 'zed', 'kiko', 'brick'][i], { top: jersey({ base: C[i % 5], style: 'side' }), bottom: shorts('#22262e', '#fff') }) : k.p; k.s.add(p.g); p.g.scale.setScalar(g.size || 1); p.g.position.set(g.at?.[0] || 0, g.y || 0, g.at?.[1] || 0); p.g.rotation.y = g.ry || 0; for (let n = 0; n < 12; n++) p.pose({ ...g.pose(0), dt: 1 / 30 }); return p; });
+  k.draw = (t, dt = 1 / 30) => { gens.forEach((g, i) => { if (g.move) { const m = g.move(t); k.L[i].g.position.x = m[0]; k.L[i].g.position.z = m[1]; k.L[i].g.visible = m[2] !== false; } k.L[i].pose({ ...g.pose(t), dt }); }); k.r.render(k.s, k.cam); }; k.r.shadowMap.enabled = false; return k;
+}
+// film brut d'une seule personne, comme film() : sert à régler la lecture de la course
+export async function filmRoom(gens, { secs = 6, fps = 24, plan = {}, ...o } = {}) {
+  const w = await worker(), k = room(gens, o), out = [], ms = [];
+  for (let i = -8; i < secs * fps; i++) { const t = Math.max(0, i / fps); k.draw(t, 1 / fps); const img = await createImageBitmap(k.c, { resizeWidth: 960, resizeHeight: 540, resizeQuality: 'low' }), n = w.next(); w.w.postMessage({ t: (w.t += 1000 / fps), img, plan, asp: 16 / 9 }, [img]); const m = await n; ms.push(m.ms); if (i >= 0) out.push({ t: say(t), pts: m.list[0]?.map(p => [say(p.x), say(p.y), say(p.visibility)]) || null, world: m.worlds[0]?.map(p => [say(p.x), say(p.y), say(p.z)]) || null, n: m.list.length }); }
+  ms.sort((a, b) => a - b); const shot = k.c.toDataURL('image/jpeg', 0.8); k.r.dispose(); return { fps, ms: +ms[ms.length >> 1].toFixed(1), frames: out, shot };
+}
+// le vrai js/pose.js, en temps réel, devant le salon filmé. each(t, body) est appelé à chaque nouvelle image lue.
+export async function live(gens, { secs = 10, each, onframe, free = false, ...o } = {}) {
+  const app = window.app, b = app.body, k = room(gens, o), stream = k.c.captureStream(30), T = () => (performance.now() - t0) / 1000; let t0 = performance.now(); k.draw(0); const tick = setInterval(() => k.draw(T()), 33); b.video.srcObject = stream; b.video.muted = true; await b.video.play(); b.suivi.reset(); b.camOk = true; b.pts = null; b._res = null; let f = b.frame; t0 = performance.now();
+  await new Promise(r => { const q = setInterval(() => { if (free !== null) b.suivi.free = typeof free === 'function' ? free(T()) : free; b.update(performance.now(), 0.016, 1280, 720); onframe?.(T(), b); if (b.frame !== f) { f = b.frame; each?.(T(), b); } if (T() > secs) { clearInterval(q); r(); } }, 12); });
+  clearInterval(tick); stream.getTracks().forEach(t => t.stop()); b.camOk = false; b.video.srcObject = null; const shot = k.c.toDataURL('image/jpeg', 0.8); k.r.dispose(); return shot;
 }

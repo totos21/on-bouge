@@ -31,12 +31,18 @@ export function splash(c, x, y, r, color, rot = 0) {
   for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, q = i % 2 ? r * 0.68 : r * (1 + 0.12 * Math.sin(i * 5)); c.lineTo(Math.cos(a) * q * 1.3, Math.sin(a) * q); }
   c.closePath(); c.fillStyle = color; c.fill(); c.lineWidth = r * 0.07; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(); c.restore();
 }
+// cadre jaune autour du joueur suivi (dans une image de la caméra déjà dessinée en x, y, w, h)
+export function marker(c, app, x, y, w, h) {
+  const b = app.body.frameBox?.(); if (!b) return; const X = x + b.x * w, Y = y + b.y * h, W = b.w * w, H = b.h * h, k = Math.min(W, H) * 0.28;
+  c.beginPath(); for (const [px, py, sx, sy] of [[X, Y, 1, 1], [X + W, Y, -1, 1], [X + W, Y + H, -1, -1], [X, Y + H, 1, -1]]) { c.moveTo(px + sx * k, py); c.lineTo(px, py); c.lineTo(px, py + sy * k); }
+  c.lineCap = c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#FFD400'; c.stroke();
+}
 export function thumb(c, app, x, y, w, ok) {
   const h = w * 9 / 16, v = app.video;
   if (!app.body.camOk || v.readyState < 2) return;
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x + w, y); c.scale(-1, 1);
   const s = Math.max(w / v.videoWidth, h / v.videoHeight);
-  c.drawImage(v, (w - v.videoWidth * s) / 2, (h - v.videoHeight * s) / 2, v.videoWidth * s, v.videoHeight * s); c.restore();
+  c.drawImage(v, (w - v.videoWidth * s) / 2, (h - v.videoHeight * s) / 2, v.videoWidth * s, v.videoHeight * s); marker(c, app, (w - v.videoWidth * s) / 2, (h - v.videoHeight * s) / 2, v.videoWidth * s, v.videoHeight * s); c.restore();
   c.lineWidth = 5; c.strokeStyle = ok ? '#5BCB3F' : '#FF4A36'; c.strokeRect(x, y, w, h);
 }
 // Bouton qu'on active en gardant la main dessus, ou d'un clic

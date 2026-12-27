@@ -25,7 +25,7 @@ const BOTS = {
   fitness(g, p, t) { if (g.bt < 0) return; const id = g.cur; if (id === 'squat') p.dy = 0.32 * Math.max(0, Math.sin(t * 3.2)); if (id === 'jack' && Math.sin(t * 5) > 0) { p.ank = 0.38; p.l = { el: [-0.3, -0.75, 0], wr: [-0.2, -1, 0] }; p.r = { el: [0.3, -0.75, 0], wr: [0.2, -1, 0] }; } if (id === 'knee') p.knee = [0.42 - 0.38 * Math.max(0, Math.sin(t * 5)), 0.42 - 0.38 * Math.max(0, -Math.sin(t * 5))]; if (id === 'box') { const c = (t * 1.6) % 1, s = Math.floor(t * 1.6) % 2 ? 1 : -1, k = c < 0.2 ? c / 0.2 : c < 0.3 ? 1 : c < 0.65 ? 1 - (c - 0.3) / 0.35 : 0; p.l = guard(-1); p.r = guard(1); p[s < 0 ? 'l' : 'r'] = jab(s, k); } },
   drive(g, p, t, m) {
     let a = 0, up = 0;
-    if (g.mode === 'car') { const q = g.at(g.me.dist + 14, 0), pad = g.pads.find(o => { const d = ((o.s - g.me.dist) % g.len + g.len) % g.len; return d < 45; }); a = cl((q.k * g.me.v * 0.62 + (((pad ? pad.d : 0) - g.me.d) * 0.1 - g.me.psi) * 2.4) / 1.25, -1, 1) * 0.75; }
+    if (g.mode === 'car') { const q = g.at(g.me.dist + 14, 0), pad = !g.params.simple && g.pads.find(o => { const d = ((o.s - g.me.dist) % g.len + g.len) % g.len; return d < 45; }); a = cl((q.k * g.me.v * 0.62 + (((pad ? pad.d : 0) - g.me.d) * 0.1 - g.me.psi) * 2.4) / 1.25, -1, 1) * 0.75; if (g.params.simple) a = Math.abs(a) > 0.12 ? a * 0.75 + Math.sin(t * 1.7) * 0.12 : 0; }   // simple : joueur maladroit, sans turbos
     else { const r = g.rings.find(o => !o.done); if (r) { a = cl((r.x - g.p.x - g.v.x * 0.25) * 0.22, -1, 1) * 0.75; up = cl((r.y - g.p.y - g.v.y * 0.25) * 0.22, -1, 1) * 0.15; } }
     wheel(p, a, up);
   },
@@ -52,6 +52,7 @@ const BOTS = {
 };
 // renvoie le résultat d'une partie complète ; idle : le joueur reste immobile
 export async function play(id, { params, idle = false, max = 420, until = null } = {}) {
+  if (id === 'drive' && params?.mode === 'car' && !params.circuit) params = { ...params, circuit: 'france' };
   const b = app.body, orig = b.update; for (const s of Object.values(app.scenes)) delete s.update;
   const dt = 1 / 60, m = {}; let now = performance.now(), n = 0, err = null; b.camOk = b.modelOk = true; b.pts = b.world = b.raw = null; b.mouse.last = -1e9; b.update = () => {};
   app.go(id, params); const g = app.scene; const upd = Object.getPrototypeOf(g).update; g.update = () => {}; g.countLen = 5;

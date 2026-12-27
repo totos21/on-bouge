@@ -1,4 +1,6 @@
 // Caméra + détection du corps (MediaPipe Pose Landmarker), tout se passe dans le navigateur.
+import { Suivi } from './joueur.js';
+
 const VER = '0.10.14';
 const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
@@ -8,7 +10,6 @@ export const LM = {
   lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lIdx: 19, rIdx: 20,
   lHip: 23, rHip: 24, lKnee: 25, rKnee: 26, lAnk: 27, rAnk: 28, lFoot: 31, rFoot: 32,
 };
-const OPTS = { runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 };
 const SEND_W = 960;      // largeur des images envoyées à la détection : le modèle travaille de toute façon en plus petit
 const MOTION_IDS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26];
 
@@ -17,7 +18,8 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export class Body {
   constructor(video) {
     this.video = video;
-    this.landmarker = null;
+    this.suivi = new Suivi();   // choisit le joueur et ignore les autres personnes
+    this.det = null;
     this.camOk = false;
     this.modelOk = false;
     this.error = '';
@@ -84,7 +86,7 @@ export class Body {
       this.cameraLabel = track?.label || '';
       this.camOk = true;
       this.error = '';
-      this._lastVideoTime = -1; this._res = null; this.pts = null; this.prevPts = null; this.lastSeen = -1e9;
+      this._lastVideoTime = -1; this._res = null; this.suivi.reset(); this.pts = null; this.prevPts = null; this.lastSeen = -1e9;
       this.onStream?.(stream);
       return true;
     } catch (e) {
@@ -115,20 +117,16 @@ export class Body {
         if (m.ready) { this.worker = w; this.engine = 'fil séparé, ' + m.ready; this._busy = 0; this._bad = 0; done(true); return; }
         this._busy = 0; this.detectMs = m.ms;
         if (m.bad) { if (++this._bad > 20) fail(m.bad); return; }
-        this._bad = 0; if (m.pts) this._res = m;
+        this._bad = 0; this._got(m);
         const v = this.video; if (this.camOk && v.readyState >= 2 && v.currentTime !== this._lastVideoTime && document.visibilityState === 'visible') { this._lastVideoTime = v.currentTime; this._send(v, performance.now()); }      // la suivante part tout de suite
       };
-      w.postMessage({ init: true, cdn: CDN, model: MODEL_URL, opts: OPTS, on: this.prefer });
+      w.postMessage({ init: true, cdn: CDN, model: MODEL_URL, code: new URL('./pose-detect.js', import.meta.url).href, on: this.prefer });
       this._workerFail = fail;
     });
   }
   async _loadHere() {
     try {
-      const vision = await import(`${CDN}/vision_bundle.mjs`);
-      const fileset = await vision.FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-      const opts = (delegate) => ({ ...OPTS, baseOptions: { modelAssetPath: MODEL_URL, delegate } });
-      try { this.landmarker = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
-      catch { this.landmarker = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
+      const { Detector } = await import('./pose-detect.js'), d = new Detector(); await d.init({ cdn: CDN, model: MODEL_URL }); this.det = d;
       this.modelOk = true; this.engine = 'page';
     } catch (e) {
       console.error(e);
@@ -137,11 +135,18 @@ export class Body {
   }
   // une image part vers le fil de détection ; une seule à la fois, toujours la plus récente
   _send(v, now) {
+    const asp = v.videoWidth / v.videoHeight, plan = this.suivi.plan(now, asp); if (plan.skip) { this._busy = 0; return; }
     this._busy = now;
-    const w = Math.min(SEND_W, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth), wk = this.worker;
-    createImageBitmap(v, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' }).then((img) => { if (this.worker === wk) wk.postMessage({ t: now, img }, [img]); else img.close(); }).catch(() => { this._busy = 0; });
+    const w = Math.min(SEND_W, v.videoWidth), h = Math.round(w / asp), wk = this.worker;
+    createImageBitmap(v, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' }).then((img) => { if (this.worker === wk) wk.postMessage({ t: now, img, plan, asp }, [img]); else img.close(); }).catch(() => { this._busy = 0; });
   }
-  _take(pts, world, t, W, H) {
+  // réponse de la détection : on ne garde que le joueur
+  _got({ t, asp, scan, list, worlds }) {
+    const s = this.suivi, i = scan ? s.many(list, t, asp) : s.one(list[0], t, asp) ? 0 : -1; this.seen = scan ? list.length : this.seen;
+    if (i >= 0) this._res = { pts: list[i], world: worlds[i], t, who: s.who };
+  }
+  _take({ pts, world, t, who }, W, H) {
+    if (who !== this.who) { this.who = who; this.pts = this.prevPts = this.world = null; }      // nouveau joueur : on ne mélange pas les deux corps
     this.frameDt = Math.min(0.25, (t - this._lastIngest) / 1000);
     this._ingest(pts, t, W, H); this._ingestWorld(world); this.lastSeen = this.now;
     this.frame = (this.frame || 0) + 1;      // numéro d'image : js/teens/rig.js ne traite chaque image qu'une fois
@@ -158,16 +163,14 @@ export class Body {
   update(now, dt, W, H) {
     this.now = now; this.W = W; this.H = H;
     const v = this.video;
-    if (this._res) { const m = this._res; this._res = null; if (m.t >= this._lastIngest + 1) this._take(m.pts, m.world, m.t, W, H); }
+    if (this._res) { const m = this._res; this._res = null; if (m.t >= this._lastIngest + 1) this._take(m, W, H); }
     if (this.tracking && v.readyState >= 2 && v.currentTime !== this._lastVideoTime) {
       if (this.worker) {
         if (!this._busy) { this._lastVideoTime = v.currentTime; this._send(v, now); }
         else if (now - this._busy > 12000) this._workerFail('plus de réponse');
-      } else if (this.landmarker) {
-        this._lastVideoTime = v.currentTime;
-        let res = null;
-        try { res = this.landmarker.detectForVideo(v, now); } catch (e) { console.warn(e); }
-        if (res?.landmarks?.[0]) this._take(res.landmarks[0], res.worldLandmarks?.[0], now, W, H);
+      } else if (this.det) {
+        this._lastVideoTime = v.currentTime; const asp = v.videoWidth / v.videoHeight, plan = this.suivi.plan(now, asp);
+        if (!plan.skip) { this._res = null; try { this._got({ t: now, asp, ...this.det.run(v, now, plan) }); } catch (e) { console.warn(e); } if (this._res) { const m = this._res; this._res = null; this._take(m, W, H); } }
       }
     }
     if (now - this.lastSeen > 600) {
@@ -208,6 +211,12 @@ export class Body {
       }
     }
     this._lastIngest = now;
+  }
+
+  // cadre du joueur suivi, en 0..1 dans l'image de la caméra : dessiné dans les vignettes pour savoir qui la caméra regarde
+  frameBox() {
+    const m = this.present && this.suivi.me; if (!m) return null; const asp = (this.video.videoWidth || 16) / (this.video.videoHeight || 9);
+    return { x: (m.c.x - 1.15 * m.S) / asp, y: m.c.y - 1.75 * m.S, w: 2.3 * m.S / asp, h: 3.3 * m.S };
   }
 
   // Points en mètres (z négatif = vers la caméra), lissés : servent aux gestes des jeux des Grands

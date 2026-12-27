@@ -193,6 +193,6 @@ export class AthleGame extends TeenGame {
       this.table.forEach((m, i) => { const yy = y + H * 0.1 + rh * (i + 0.5); if (m === me) { c.fillStyle = C.yellow; c.fillRect(x + 12, yy - rh * 0.46, w - 28, rh * 0.92); } drawEmoji(c, ['🥇', '🥈', '🥉'][i] || '▫️', x + w * 0.1, yy, rh * 0.62); txt(c, m === me ? 'Toi' : m.name, x + w * 0.18, yy, rh * 0.5, { color: INK, stroke: null, align: 'left', body: true }); txt(c, `${m.fin.toFixed(1).replace('.', ',')} s`, x + w * 0.66, yy, rh * 0.4, { color: INK, stroke: null, align: 'right', body: true }); txt(c, `${m.cup} pt${m.cup > 1 ? 's' : ''}`, x + w * 0.93, yy, rh * 0.5, { color: INK, stroke: null, align: 'right', body: true }); });
       if (this.race < RACES.length - 1) txt(c, 'Souffle un peu… course suivante dans ' + Math.max(1, Math.ceil(5 - this.rt)), W / 2, y + h + H * 0.05, H * 0.036, { body: true });
     }
-    if (!this.rig.present) txt(c, 'Sans caméra : ← et → pour courir, espace pour sauter', W / 2, H * 0.94, H * 0.028, { body: true }); else if (this.rig.stepBy !== 'k') txt(c, 'Recule un peu : on doit voir tes genoux', W / 2, H * 0.93, H * 0.036, { color: C.yellow });
+    if (!this.rig.present) txt(c, 'Sans caméra : ← et → pour courir, espace pour sauter', W / 2, H * 0.94, H * 0.028, { body: true }); else if (this.rig.stepBy !== 'p' && this.me.v < 2.5) txt(c, 'Recule un peu : on doit voir tes pieds', W / 2, H * 0.93, H * 0.036, { color: C.yellow });
   }
 }

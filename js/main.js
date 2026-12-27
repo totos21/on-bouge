@@ -74,7 +74,7 @@ class App {
   }
 
   go(name, params = {}) {
-    this.scene?.exit?.();
+    this.scene?.exit?.(); this.since = this.time;
     this.fx.clear();
     this.scene = this.scenes[name];
     this.scene.enter(params);
@@ -256,6 +256,8 @@ class App {
     this._last = Math.max(this._last, now); this.time += dt;
     const ctx = this.ctx;
     try {
+      // menus, décompte et début de jeu : la personne la mieux placée devient le joueur. Ensuite on ne suit plus qu'elle.
+      const sc = this.scene, S = this.scenes; this.body.suivi.free = !sc || sc === S.home || sc === S.map || sc === S.arcade || sc === S.reward || ['pick', 'count', 'end'].includes(sc.phase) || this.time - this.since < 5;
       this.body.update(now, dt, this.W, this.H);
       if (this.scene && !this.settings.open) this.scene.update(dt);      // réglages ouverts : le menu attend
       this.fx.update(dt);

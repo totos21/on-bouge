@@ -79,7 +79,7 @@ On peut perdre, la difficulté monte, et chaque joueur a ses records. En bas de 
 | **Boxe** | Frapper librement des deux mains, aussi vite qu'on veut : directs, crochets, uppercuts, à la tête ou au ventre. L'adversaire couvre l'un ou l'autre ; insister finit par casser sa garde. Son visage garde les marques des coups (rougeurs, œil au beurre noir), sans sang. Son gant s'allume avant qu'il frappe : jaune, mains devant le visage ; rouge, se pencher ou s'accroupir. La jauge de rage pleine, il ne se défend plus pendant 6 secondes. Au tapis, frapper vite dans le vide pour se relever (trois chutes au plus). |
 | **Bowling** | Un pas de côté pour se placer, bras en arrière, puis lancer vers l'avant. Finir le geste sur le côté donne de l'effet. |
 | **Fitness** | Imiter le coach : squats, jumping jacks, montées de genoux, boxe. Reculer pour que les genoux soient visibles. |
-| **Course** | Les deux mains sur un volant imaginaire. L'accélération est automatique, les flèches jaunes au sol donnent un turbo. Six tours, finir dans les 3 premiers. |
+| **Course** | Les deux mains sur un volant imaginaire. L'accélération est automatique, les flèches jaunes au sol donnent un turbo. Six circuits au choix : France (plat), Suisse (grande montée et ravin), Égypte (dunes et bosses), Japon (virages serrés), États-Unis (saut du canyon) et Brésil (plage et colline). On ralentit en montée, on accélère en descente, et les sauts rapportent des points. Il faut finir dans les 3 premiers. |
 | **Avion** | Incliner les mains pour tourner, les lever pour monter, les baisser pour descendre. Chaque anneau redonne du carburant. |
 | **Tir sur rails** | Viser avec le bras tendu, tirer d'un petit coup de poignet vers le haut, ou avec le bouton Bluetooth (voir plus bas). S'accroupir met à l'abri et recharge. |
 | **Épées de lumière** | Une épée par main. Renvoyer les tirs vers les drones, trancher ceux qui foncent. |
@@ -89,6 +89,8 @@ On peut perdre, la difficulté monte, et chaque joueur a ses records. En bas de 
 Tous les jeux des Grands ont un décor semi-réaliste et de vrais personnages. L'affichage s'adapte à la carte graphique : version allégée sur une puce Intel, plus de détails et des ombres plus fines sur une carte NVIDIA. Pour qu'Edge utilise la carte NVIDIA : Paramètres Windows > Système > Écran > Graphismes > Microsoft Edge > Options > Performances élevées, puis redémarrer Edge.
 
 Les personnages (`assets3d/gens`) viennent de MakeHuman et les matières photographiées (`assets3d/mat`) de Poly Haven, toutes deux libres de droits (CC0). Elles sont enregistrées sur le PC : rien n'est téléchargé pendant le jeu.
+
+**Du monde autour ?** Le jeu suit une seule personne, celle qui est la plus grande, debout, de face et au centre de l'image, et ignore les autres. Dans la petite image de la caméra, des coins jaunes entourent le joueur suivi. Pour changer de joueur, revenez au menu : la nouvelle personne se place devant, ou lève la main.
 
 Pendant le décompte, tenez-vous droit face à l'écran : le jeu mesure votre position de départ.
 
