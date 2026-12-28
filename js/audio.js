@@ -125,7 +125,7 @@ export class Sound {
   }
 }
 
-// Voix : on joue les vraies voix enregistrées (dossier voix/, créées par « Créer les voix.bat »).
+// Voix : on joue les vraies voix enregistrées (dossier voix/, créées par « Créer les voix.bat » avec VoiceStudio).
 // Une phrase sans enregistrement est lue par la voix de l'ordinateur, réglée selon le personnage.
 export class Voice {
   constructor(sound, speakers = {}) {

@@ -104,7 +104,8 @@ node --test tests/*.mjs
 - Moteur 3D : [Three.js](https://threejs.org)
 - Personnages : [MakeHuman](https://static.makehumancommunity.org) (CC0)
 - Matières photographiées : [Poly Haven](https://polyhaven.com) (CC0)
+- Voix des personnages, créées par intelligence artificielle : [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice), de Han Zhu et ses coauteurs, avec un codage du son de Boson AI et Meta (usage non commercial)
 
 ## Licence
 
-Le code est sous [licence MIT](LICENSE) : vous pouvez le réutiliser et le modifier, en gardant la mention de l'auteur. Les personnages MakeHuman et les matières Poly Haven restent sous CC0.
+Le code est sous [licence MIT](LICENSE) : vous pouvez le réutiliser et le modifier, en gardant la mention de l'auteur. Les personnages MakeHuman et les matières Poly Haven restent sous CC0. Les voix enregistrées des personnages ne sont pas dans ce dépôt et ne sont pas couvertes par la licence MIT : elles s'entendent sur le site, ou se créent sur votre PC (voir [LISEZMOI.md](LISEZMOI.md)).

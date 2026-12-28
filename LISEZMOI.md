@@ -24,15 +24,17 @@ Le jeu prend la caméra par défaut. Pour en changer, cliquez sur la roue ⚙️
 
 Pistache (le chiot, un vrai coach), Caramel (l'ourson tout doux) et Lila (la lapine pétillante) ont chacun leur voix. Pendant les jeux, ils encouragent l'enfant à se donner à fond. Ils parlent régulièrement, le relancent s'il ne bouge plus, l'applaudissent à la moitié du parcours et au dernier effort.
 
-Les vraies voix sont enregistrées une seule fois avec Google (Gemini) :
+Les voix sont créées une seule fois avec **VoiceStudio**, directement sur le PC : sans clé, sans quota, et le texte des phrases ne part pas sur Internet.
 
-1. Double-cliquez sur **Créer les voix.bat**.
-2. Collez votre clé Google Gemini. La clé ne s'affiche pas et n'est jamais enregistrée.
-3. Attendez quelques minutes. Rechargez le jeu (F5).
+1. Une seule fois : dans VoiceStudio, installez le modèle « VoiceStudio TTS (k2-fsa/OmniVoice) », environ 3 Go. Sa licence interdit l'usage commercial.
+2. Ouvrez VoiceStudio, puis double-cliquez sur **Créer les voix.bat**.
+3. Laissez tourner, puis rechargez le jeu (F5).
 
-Il faut environ 9 demandes à Google, ce qui tient dans le quota gratuit d'une journée. Si le quota est atteint, relancez le lendemain après 9 h : le programme reprend là où il s'est arrêté. Une phrase qui n'est pas encore enregistrée est dite par la voix de l'ordinateur.
+On peut arrêter et relancer quand on veut : seules les phrases qui manquent sont créées. Chaque phrase est réécoutée automatiquement et refaite si elle n'est pas claire. Une phrase qui manque est dite par la voix de l'ordinateur.
 
-Ce qui part chez Google : le texte des phrases, une seule fois. Jamais d'image. Les phrases et les voix se règlent dans `js/phrases.js`.
+Une voix ne plaît pas ? `python creer_voix_studio.py --autre-voix lapine` (ou `chiot`, `ourson`) en fabrique une autre et refait toutes ses phrases. Ajoutez `--essai` pour n'en écouter que deux. Les phrases se règlent dans `js/phrases.js`.
+
+L'ancienne méthode avec Google (Gemini) reste possible : `python creer_voix.py`.
 
 ## Musiques et encouragements
 
